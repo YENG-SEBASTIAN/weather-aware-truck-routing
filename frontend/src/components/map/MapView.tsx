@@ -207,7 +207,7 @@ function MapCanvas({ routes, selectedRouteId, heatmapFrame }: MapViewProps) {
 
   return (
     <Box sx={{ position: 'absolute', inset: 0 }}>
-      <Box ref={containerRef} sx={{ position: 'absolute', inset: 0 }} />
+      <Box ref={containerRef} sx={{ width: '100%', height: '100%' }} />
       {mapError && (
         <Alert severity="error" sx={{ position: 'absolute', top: 16, left: 64, right: 16 }}>
           {mapError}
