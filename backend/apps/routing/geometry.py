@@ -18,6 +18,15 @@ class Position:
     elapsed_seconds: float
 
 
+def wrap_longitude(lon: float) -> float:
+    return (lon + 180) % 360 - 180
+
+
+def longitude_delta(from_lon: float, to_lon: float) -> float:
+    """Shortest signed difference, so a step across the 180° meridian stays small."""
+    return wrap_longitude(to_lon - from_lon)
+
+
 def _cumulative(values: list[float], expected_total: float) -> list[float]:
     if any(value < 0 for value in values):
         raise ValueError("Segment values must be non-negative")
@@ -73,7 +82,7 @@ class RouteProfile:
         return Position(
             coordinate=Coordinate(
                 lat=lat_a + (lat_b - lat_a) * fraction,
-                lon=lon_a + (lon_b - lon_a) * fraction,
+                lon=wrap_longitude(lon_a + longitude_delta(lon_a, lon_b) * fraction),
             ),
             elapsed_seconds=start_seconds + segment_seconds * fraction,
         )
@@ -102,7 +111,7 @@ def offset_perpendicular(
     meters_per_degree = math.radians(EARTH_RADIUS_METERS)
     # Local equirectangular projection around `point`; accurate enough for a via-point.
     lon_scale = math.cos(math.radians(point.lat))
-    dx = (destination.lon - origin.lon) * lon_scale
+    dx = longitude_delta(origin.lon, destination.lon) * lon_scale
     dy = destination.lat - origin.lat
     length = math.hypot(dx, dy)
     if length == 0:
@@ -110,7 +119,7 @@ def offset_perpendicular(
     perp_x, perp_y = -dy / length * side, dx / length * side
     offset_degrees = distance_meters / meters_per_degree
     lat = max(-85.0, min(85.0, point.lat + perp_y * offset_degrees))
-    lon = point.lon + perp_x * offset_degrees / lon_scale
+    lon = wrap_longitude(point.lon + perp_x * offset_degrees / lon_scale)
     return Coordinate(lat=lat, lon=lon)
 
 

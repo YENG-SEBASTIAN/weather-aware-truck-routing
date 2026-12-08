@@ -26,7 +26,8 @@ logger = logging.getLogger(__name__)
 
 GEOCODING_PATH = "/search/geocode/v6/forward"
 DIRECTIONS_PATH = "/directions/v5/mapbox/driving/"
-GEOCODING_PARAMS = {"limit": 1, "country": "us"}
+# Worldwide. No `language`: forcing one breaks matching ("München" → Münchenstein).
+GEOCODING_PARAMS = {"limit": 1}
 DIRECTIONS_PARAMS = {
     "geometries": "geojson",
     "overview": "full",
@@ -34,6 +35,7 @@ DIRECTIONS_PARAMS = {
     "steps": "false",
 }
 NO_ROUTE_CODES = {"NoRoute", "NoSegment", "InvalidInput"}
+TOO_LONG_MESSAGE = "maximum distance"  # Mapbox caps driving routes at ~10,000 km
 
 MAX_ROUTES = 3
 # Fallback when Mapbox returns fewer than 3 routes (decision D9).
@@ -133,6 +135,10 @@ class MapboxClient:
 
         code = body.get("code") if isinstance(body, dict) else None
         if code in NO_ROUTE_CODES:
+            if TOO_LONG_MESSAGE in str(body.get("message", "")).lower():
+                raise RouteNotFound(
+                    "This trip is longer than the routing provider supports (about 10,000 km)."
+                )
             raise RouteNotFound()
         if code != "Ok":
             raise ExternalServiceError("Mapbox directions returned an error.")

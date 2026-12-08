@@ -10,7 +10,6 @@ class Coordinate:
 
 @dataclass(frozen=True)
 class GeocodedPlace:
-    # What the search text resolved to; geocoding is fuzzy, so the user should see it.
     label: str
     coordinate: Coordinate
 
@@ -21,7 +20,6 @@ class RouteOption:
     geometry: list[tuple[float, float]]  # (lon, lat)
     distance_meters: float
     duration_seconds: float
-    # Per-segment data, used for accurate checkpoint ETAs.
     segment_distances_meters: list[float]
     segment_durations_seconds: list[float]
 

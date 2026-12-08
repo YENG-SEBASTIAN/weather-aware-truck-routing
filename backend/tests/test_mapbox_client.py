@@ -110,22 +110,25 @@ class TestFromSettings:
 
 class TestGeocode:
     def test_returns_the_matched_place_and_coordinate(self) -> None:
+        body = geocoding_body(11.5755, 48.1374, "München, Bavaria, Germany", "München")
+        client, session = make_client(lambda call: FakeResponse(200, body))
+
+        place = client.geocode("  München ")
+
+        assert place.label == "München, Bavaria, Germany"
+        assert place.coordinate == Coordinate(lat=48.1374, lon=11.5755)
+        [call] = session.calls
+        assert call.path == "/search/geocode/v6/forward"
+        assert call.timeout == 7.5
+
+    def test_search_is_worldwide_in_the_query_language(self) -> None:
         body = geocoding_body(-96.7998, 32.7813, "Dallas, Texas, United States", "Dallas")
         client, session = make_client(lambda call: FakeResponse(200, body))
 
-        place = client.geocode("  Dallas, TX ")
+        client.geocode("Dallas, TX")
 
-        assert place.label == "Dallas, Texas, United States"
-        assert place.coordinate == Coordinate(lat=32.7813, lon=-96.7998)
-        [call] = session.calls
-        assert call.path == "/search/geocode/v6/forward"
-        assert call.params == {
-            "q": "Dallas, TX",
-            "limit": 1,
-            "country": "us",
-            "access_token": TOKEN,
-        }
-        assert call.timeout == 7.5
+        # No country filter, and no language: forcing one breaks matching of local names.
+        assert session.calls[0].params == {"q": "Dallas, TX", "limit": 1, "access_token": TOKEN}
 
     def test_label_falls_back_to_the_name(self) -> None:
         body = geocoding_body(-98.44, 35.16, None, "Nowhere")
@@ -248,9 +251,7 @@ class TestDirections:
         [
             FakeResponse(200, {"code": "NoRoute", "message": "No route found", "routes": []}),
             FakeResponse(200, {"code": "NoSegment", "message": "No road near point"}),
-            FakeResponse(
-                422, {"code": "InvalidInput", "message": "Route exceeds maximum distance"}
-            ),
+            FakeResponse(422, {"code": "InvalidInput", "message": "Coordinate is invalid"}),
             FakeResponse(200, {"code": "Ok", "routes": []}),
         ],
     )
@@ -260,6 +261,14 @@ class TestDirections:
         with pytest.raises(RouteNotFound) as exc_info:
             client.get_route_options(ORIGIN, DESTINATION)
         assert exc_info.value.status_code == 400
+
+    def test_trip_over_the_provider_distance_limit_says_so(self) -> None:
+        body = {"code": "InvalidInput", "message": "Route exceeds maximum distance limitation"}
+        client, _ = make_client(directions(FakeResponse(422, body)))
+
+        with pytest.raises(RouteNotFound) as exc_info:
+            client.get_route_options(ORIGIN, DESTINATION)
+        assert "longer than the routing provider supports" in str(exc_info.value.detail)
 
     def test_unknown_error_code_is_502(self) -> None:
         client, _ = make_client(directions(FakeResponse(404, {"code": "ProfileNotFound"})))

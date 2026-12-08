@@ -1,10 +1,13 @@
 import pytest
 
 from apps.routing.geometry import (
+    RouteProfile,
     backtrack_fraction,
     haversine_meters,
+    longitude_delta,
     offset_perpendicular,
     overlap_fraction,
+    wrap_longitude,
 )
 from apps.routing.types import Coordinate
 from tests.routing_helpers import polyline, route_option
@@ -41,9 +44,60 @@ class TestOffsetPerpendicular:
         assert via.lon == pytest.approx(1.0)
         assert via.lat == pytest.approx(expected_lat, rel=1e-3)
 
+    def test_left_is_west_when_heading_north(self) -> None:
+        via = offset_perpendicular(
+            Coordinate(lat=-34, lon=18),
+            Coordinate(lat=-35, lon=18),
+            Coordinate(lat=-33, lon=18),
+            10_000,
+            1,
+        )
+
+        assert via.lon < 18
+        assert via.lat == pytest.approx(-34)
+
+    def test_across_the_180_meridian(self) -> None:
+        # Heading east from 179°E to 179°W; left is still north, longitude stays near 180.
+        via = offset_perpendicular(
+            Coordinate(lat=0, lon=180),
+            Coordinate(lat=0, lon=179),
+            Coordinate(lat=0, lon=-179),
+            0.3 * METERS_PER_DEGREE_AT_EQUATOR,
+            1,
+        )
+
+        assert via.lat == pytest.approx(0.3, rel=1e-3)
+        assert abs(via.lon) == pytest.approx(180)
+
     def test_same_origin_and_destination_is_rejected(self) -> None:
         with pytest.raises(ValueError):
             offset_perpendicular(self.midpoint, self.origin, self.origin, 1000, 1)
+
+
+class TestLongitudeWrapping:
+    @pytest.mark.parametrize(
+        "lon, expected", [(0, 0), (179.5, 179.5), (180.5, -179.5), (-181, 179), (540, -180)]
+    )
+    def test_wrap_longitude(self, lon: float, expected: float) -> None:
+        assert wrap_longitude(lon) == pytest.approx(expected)
+
+    @pytest.mark.parametrize(
+        "from_lon, to_lon, expected",
+        [(10, 20, 10), (20, 10, -10), (179.5, -179.5, 1), (-179.5, 179.5, -1)],
+    )
+    def test_longitude_delta_takes_the_short_way(
+        self, from_lon: float, to_lon: float, expected: float
+    ) -> None:
+        assert longitude_delta(from_lon, to_lon) == pytest.approx(expected)
+
+    def test_locating_a_point_on_a_segment_across_the_180_meridian(self) -> None:
+        profile = RouteProfile(route_option([(179.5, 0.0), (-179.5, 0.0)]))
+
+        quarter = profile.locate(profile.total_miles / 4).coordinate
+        middle = profile.locate(profile.total_miles / 2).coordinate
+
+        assert quarter.lon == pytest.approx(179.75)
+        assert abs(middle.lon) == pytest.approx(180)
 
 
 class TestOverlapFraction:

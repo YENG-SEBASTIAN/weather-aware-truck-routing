@@ -20,8 +20,8 @@ export interface MapViewProps {
 }
 
 const MAP_STYLE = 'mapbox://styles/mapbox/light-v11';
-const CONTIGUOUS_US_CENTER: [number, number] = [-98.5, 39.8];
-const INITIAL_ZOOM = 3.4;
+const WORLD_CENTER: [number, number] = [10, 25];
+const INITIAL_ZOOM = 1.3;
 const FIT_BOUNDS_PADDING_PX = 60;
 const MAX_RISK_SCORE = 4;
 
@@ -146,7 +146,7 @@ function MapCanvas({ routes, selectedRouteId, heatmapFrame }: MapViewProps) {
       container,
       accessToken: env.mapboxAccessToken,
       style: MAP_STYLE,
-      center: CONTIGUOUS_US_CENTER,
+      center: WORLD_CENTER,
       zoom: INITIAL_ZOOM,
     });
     map.addControl(new mapboxgl.NavigationControl(), 'top-left');

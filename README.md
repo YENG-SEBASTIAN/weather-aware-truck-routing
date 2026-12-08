@@ -60,7 +60,7 @@ The source folders are bind-mounted into the containers, so edits apply immediat
 Run these while the dev stack is up:
 
 ```bash
-docker compose -f docker-compose.dev.yml exec backend pytest            # 216 tests
+docker compose -f docker-compose.dev.yml exec backend pytest            # 232 tests
 docker compose -f docker-compose.dev.yml exec backend ruff check .
 docker compose -f docker-compose.dev.yml exec frontend npm run typecheck
 docker compose -f docker-compose.dev.yml exec frontend npm run lint
@@ -238,7 +238,8 @@ The platform route hasn't been tested yet; the Compose route above has.
 
 - **Mapbox has no truck profile.** Load weight changes risk scoring, not the roads chosen. Because the routing client returns plain route objects, a truck-aware provider (HERE, TomTom) would only need a new client.
 - **Always aiming for three routes.** Mapbox often returns only one or two. The backend then requests routes through via-points offset to each side of the primary route's midpoint (15%, then 8% of the straight-line distance). It drops candidates that are more than 1.5× longer or slower, mostly share the same road, or drive out to the via-point and back. When no good third road exists (Seattle → Portland, for example), it returns fewer routes rather than a bad one.
-- **Geocoding is limited to the US** and returns the matched place name, because geocoding is fuzzy and the driver should see what their text resolved to.
+- **Worldwide.** Geocoding searches every country and returns the matched place name, because geocoding is fuzzy and the driver should see what their text resolved to. No result language is forced: that breaks matching of local names ("München" matched a Swiss town). Mapbox caps a driving route at about 10,000 km, and a trip over that gets its own error message. Units stay imperial (mph, inches) everywhere, because the risk rules are written in them.
+- **Ferries are included.** Mapbox's driving profile uses ferries where they're the only link (Reykjavik → Oslo, for example) and counts their time in the ETA.
 - **No Travel ranks first.** The brief doesn't place it, and a route with No Travel miles should never be recommended over one without.
 - **Forecast hour per ETA.** Wind uses the nearest forecast hour, since it's an instantaneous value. Rain and snow use the hour containing the ETA, since Open-Meteo reports them as hourly totals.
 - **All times are UTC**, both the departure input and every displayed time, matching the backend. Everyone sees the same values whatever their time zone.
