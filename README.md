@@ -121,7 +121,7 @@ Then edit `.env`:
 | Variable | Required | Notes |
 |---|---|---|
 | `DJANGO_SECRET_KEY` | yes | Generate: `python3 -c "import secrets; print(secrets.token_urlsafe(50))"` |
-| `DATABASE_PASSWORD` | yes | Any strong value. Used to initialise the Postgres container. |
+| `DATABASE_PASSWORD` | yes | Defaults to `weather_routing` for local development. Use a strong value anywhere else. |
 | `DATABASE_NAME`, `DATABASE_USER` | yes | Defaults in `.env.example` are fine |
 | `MAPBOX_ACCESS_TOKEN` | for routing | **Server-side** token for Geocoding + Directions |
 | `VITE_MAPBOX_ACCESS_TOKEN` | for the map | **Public** `pk.*` token, URL-restricted to your frontend domains |
