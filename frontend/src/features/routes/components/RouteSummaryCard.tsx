@@ -52,7 +52,7 @@ export function RouteSummaryCard({
               {label}
             </Typography>
             {isRecommended && (
-              <Chip icon={<StarIcon />} label="Recommended" color="primary" size="small" />
+              <Chip icon={<StarIcon />} label="Recommended" color="secondary" size="small" />
             )}
           </Stack>
           <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 1.5 }}>

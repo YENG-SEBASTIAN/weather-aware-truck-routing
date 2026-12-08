@@ -1,12 +1,27 @@
+import { lazy, Suspense } from 'react';
 import { Route, Routes } from 'react-router';
 
-import { DashboardPage } from './pages/DashboardPage';
+import { PageLoader } from './components/PageLoader';
+import { LandingPage } from './pages/LandingPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { PATHS } from './paths';
+
+const DashboardPage = lazy(() =>
+  import('./pages/DashboardPage').then((module) => ({ default: module.DashboardPage })),
+);
 
 export default function App() {
   return (
     <Routes>
-      <Route path="/" element={<DashboardPage />} />
+      <Route path={PATHS.home} element={<LandingPage />} />
+      <Route
+        path={PATHS.planner}
+        element={
+          <Suspense fallback={<PageLoader />}>
+            <DashboardPage />
+          </Suspense>
+        }
+      />
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );

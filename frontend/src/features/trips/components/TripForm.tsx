@@ -149,6 +149,7 @@ export function TripForm({ onSubmit, isSubmitting }: TripFormProps) {
         <Button
           type="submit"
           variant="contained"
+          color="secondary"
           size="large"
           loading={isSubmitting}
           loadingPosition="start"

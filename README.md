@@ -26,11 +26,12 @@ This starts the **production stack**: gunicorn, nginx and PostgreSQL. When all t
 
 | URL | What |
 |---|---|
-| <http://localhost:8080> | Web app |
+| <http://localhost:8080> | Landing page: what the app does, how it works, the risk model |
+| <http://localhost:8080/planner> | Trip planner (also reachable from **Open planner** in the nav bar) |
 | <http://localhost:8000/api/v1/health/> | API health check: `{"status":"ok","database":"ok"}` |
 | <http://localhost:8000/admin/> | Django admin |
 
-**What you should see:** the dashboard with a green **API online** badge (the browser reaching the API), the trip form, the route comparison panel, the risk legend and the forecast slider.
+**What you should see:** a landing page that explains the app, with a nav bar linking to the planner. The planner shows a green **API online** badge (the browser reaching the API), the trip form, the route comparison panel, the risk legend and the forecast slider.
 - **Map:** add a Mapbox token (see [Configuration](#configuration)) to display it.
 - **Find Routes:** validates your input, then shows "Not available yet". The API returns `501` until route planning ships, rather than inventing results.
 
@@ -49,7 +50,7 @@ docker compose -f docker-compose.dev.yml up --build
 
 | URL | What |
 |---|---|
-| <http://localhost:5173> | Vite dev server with hot module reload |
+| <http://localhost:5173> | Vite dev server with hot module reload (planner at `/planner`) |
 | <http://localhost:8000/api/v1/> | Django dev server with autoreload and the browsable API |
 
 The source folders are bind-mounted into the containers, so edits apply immediately. `DJANGO_DEBUG` is forced on, and a placeholder secret key is used if `.env` has none. The dev and production stacks both use port 8000, so run one at a time.
@@ -260,7 +261,7 @@ The platform route hasn't been tested yet; the Compose route above has.
 │   └── entrypoint.sh
 ├── frontend/
 │   ├── src/
-│   │   ├── features/      trips, routes, weather, risk
+│   │   ├── features/      landing, trips, routes, weather, risk
 │   │   ├── components/    shared UI, map/MapView
 │   │   ├── services/      Axios client, API calls
 │   │   ├── layouts/ pages/ hooks/ theme/ types/ utils/
