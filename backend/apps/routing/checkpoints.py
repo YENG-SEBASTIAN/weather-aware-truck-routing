@@ -1,4 +1,4 @@
-# Interface only. ETA = departure + cumulative segment durations (docs/02 §4).
+# Interface only. ETA = departure + cumulative segment durations.
 from datetime import datetime
 
 from .types import Checkpoint, RouteOption

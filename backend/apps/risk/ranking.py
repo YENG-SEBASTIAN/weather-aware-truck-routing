@@ -1,4 +1,4 @@
-# Brief's ranking order, with No Travel miles compared first (docs D3).
+# Brief's ranking order, with No Travel miles compared first (the brief doesn't rank them).
 from collections.abc import Sequence
 from dataclasses import dataclass
 

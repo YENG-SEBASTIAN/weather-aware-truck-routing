@@ -1,4 +1,4 @@
-# Single source of truth for risk thresholds (docs/02).
+# Single source of truth for risk thresholds.
 # Lower bounds are inclusive; rain/snow No Travel is strictly greater than the bound.
 from dataclasses import dataclass
 from enum import IntEnum

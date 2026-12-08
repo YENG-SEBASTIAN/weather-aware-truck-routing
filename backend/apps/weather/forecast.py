@@ -1,4 +1,4 @@
-# Interface only. Wind: nearest hour; rain/snow: the hour containing the ETA (docs D5).
+# Interface only. Wind: nearest hour; rain/snow: the hour containing the ETA.
 from collections.abc import Sequence
 from datetime import datetime
 

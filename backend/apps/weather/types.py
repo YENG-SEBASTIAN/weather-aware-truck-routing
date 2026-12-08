@@ -6,6 +6,6 @@ from datetime import datetime
 class WeatherConditions:
     valid_at: datetime  # UTC
     wind_mph: float  # sustained, scored
-    gust_mph: float  # not scored (docs D4)
+    gust_mph: float  # shown only, not scored
     rain_in_per_hr: float
     snow_in_per_hr: float

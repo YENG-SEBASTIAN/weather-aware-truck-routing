@@ -1,4 +1,4 @@
-# Interface only; implemented in the routing milestone. Mapbox has no truck profile (docs D8).
+# Interface only; implemented in the routing milestone. Mapbox has no truck profile.
 from django.conf import settings
 
 from apps.common.exceptions import ServiceNotConfigured

@@ -49,8 +49,6 @@ Browser (React + MUI)                      Django REST API  /api/v1/
 - MUI is the only component and styling system. The theme is in `src/theme/`.
 - The map is lazy-loaded in its own chunk because mapbox-gl is large.
 
-More detail: [docs/](docs/README.md), including the [risk rules](docs/02-risk-and-recommendation-rules.md) and the [decisions log](docs/05-decisions-log.md).
-
 ---
 
 ## Risk rules (summary)
@@ -61,9 +59,9 @@ Thresholds come from the assessment brief. The brief's ranges overlap at their e
 - The brief writes No Travel as **strictly greater than** for rain (> 1.00) and snow (> 3.0), so exactly 1.00 in/hr stays Severe. Wind No Travel is **≥ 55 mph**.
 - Load rules use strict comparisons: 45–54 mph with **> 30,000 lb** gives No Travel, and 35–44 mph with **> 40,000 lb** gives Severe. Load rules only ever raise risk.
 - A checkpoint's level is the worst of wind (after load rules), rain and snow.
-- Routes are ranked by: fewest Severe miles, then fewest High miles, then lowest distance-weighted average risk, then shortest travel time. **Documented addition:** No Travel miles are compared first, because the brief doesn't rank them ([D3](docs/05-decisions-log.md#d3)).
+- Routes are ranked by: fewest Severe miles, then fewest High miles, then lowest distance-weighted average risk, then shortest travel time. **Documented addition:** No Travel miles are compared first, because the brief doesn't rank them.
 
-Full tables and test cases: [docs/02-risk-and-recommendation-rules.md](docs/02-risk-and-recommendation-rules.md).
+Thresholds live in [`backend/apps/risk/rules.py`](backend/apps/risk/rules.py); every boundary is tested in [`backend/tests/`](backend/tests/).
 
 ---
 
@@ -97,7 +95,6 @@ weather-aware-truck-routing/
 │   │   └── utils/              env, formatting
 │   ├── Dockerfile
 │   └── package.json
-├── docs/                       brief, risk rules, architecture, plan, decisions
 ├── docker-compose.yml
 ├── .env.example
 └── README.md
@@ -183,7 +180,7 @@ Backend tests cover: the health endpoint (healthy and database-down), trip input
 | Provider | Used for | Key | Notes |
 |---|---|---|---|
 | Mapbox Geocoding v6 | Origin/destination to coordinates | `MAPBOX_ACCESS_TOKEN` | Called from the backend only |
-| Mapbox Directions v5 | Up to 3 routes (`alternatives=true`), per-segment `duration`/`distance` annotations for ETAs | `MAPBOX_ACCESS_TOKEN` | **No truck profile:** load weight affects risk scoring, not the road network ([D8](docs/05-decisions-log.md#d8)) |
+| Mapbox Directions v5 | Up to 3 routes (`alternatives=true`), per-segment `duration`/`distance` annotations for ETAs | `MAPBOX_ACCESS_TOKEN` | **No truck profile:** load weight affects risk scoring, not the road network |
 | Mapbox GL JS | Map rendering | `VITE_MAPBOX_ACCESS_TOKEN` | Public token |
 | Open-Meteo | Hourly wind, gusts, rain, snowfall in mph and inches | none | Imperial units requested from the API, so our code does no unit conversion |
 
@@ -220,8 +217,6 @@ When `MAPBOX_ACCESS_TOKEN` is missing, routing endpoints will return `503 servic
 | 4 | Map and comparison UI | Routes coloured by risk, checkpoint popups (ETA and weather), syncing the selected card with the map |
 | 5 | Corridor heatmap | Grid along the route corridor × 49 hourly frames in one response; the slider swaps frames on the client with no network request |
 | 6 | Deploy and polish | Hosting, README screenshots, Loom walkthrough |
-
-Detailed checklist: [docs/04-implementation-plan.md](docs/04-implementation-plan.md).
 
 ---
 
