@@ -11,8 +11,10 @@ import {
   useTheme,
 } from '@mui/material';
 import { useState, type ReactNode } from 'react';
+import { Link as RouterLink } from 'react-router';
 
 import { ApiStatusChip } from '../components/ApiStatusChip';
+import { PATHS } from '../paths';
 import { SIDEBAR_WIDTH } from '../theme';
 
 interface AppLayoutProps {
@@ -47,10 +49,17 @@ export function AppLayout({ sidebar, children }: AppLayoutProps) {
               <MenuIcon />
             </IconButton>
           )}
-          <LocalShippingIcon sx={{ mr: 1.5 }} />
-          <Typography variant="h6" component="h1" noWrap sx={{ flexGrow: 1, minWidth: 0, mr: 1 }}>
-            Weather-Aware Truck Routing
-          </Typography>
+          <Box
+            component={RouterLink}
+            to={PATHS.home}
+            aria-label="Weather-Aware Truck Routing home"
+            sx={{ display: 'flex', alignItems: 'center', flexGrow: 1, minWidth: 0, mr: 1, color: 'inherit', textDecoration: 'none' }}
+          >
+            <LocalShippingIcon sx={{ mr: 1.5 }} />
+            <Typography variant="h6" component="h1" noWrap>
+              Weather-Aware Truck Routing
+            </Typography>
+          </Box>
           <ApiStatusChip />
         </Toolbar>
       </AppBar>
