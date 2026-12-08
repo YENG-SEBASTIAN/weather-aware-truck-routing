@@ -1,9 +1,6 @@
-// Mirrors the Django API (snake_case).
 export type RiskLevel = 'low' | 'moderate' | 'high' | 'severe' | 'no_travel';
 
 export type CheckpointIntervalMiles = 10 | 25 | 50;
-
-// Implemented
 
 export interface HealthResponse {
   status: 'ok' | 'degraded';
@@ -25,9 +22,6 @@ export interface ApiErrorBody {
     details: Record<string, string[] | string> | null;
   };
 }
-
-// Planned (not served by the backend yet)
-
 export interface WeatherConditions {
   wind_mph: number;
   gust_mph: number;

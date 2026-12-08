@@ -1,6 +1,5 @@
 import type { RiskLevel } from '../../types/api';
 
-// Display only; thresholds live in backend/apps/risk/rules.py.
 export const RISK_LEVELS: readonly RiskLevel[] = ['low', 'moderate', 'high', 'severe', 'no_travel'];
 
 export const RISK_LEVEL_META: Record<RiskLevel, { label: string; color: string }> = {

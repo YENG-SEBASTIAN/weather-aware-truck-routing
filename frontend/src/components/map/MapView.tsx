@@ -217,7 +217,7 @@ function MapCanvas({ routes, selectedRouteId, heatmapFrame }: MapViewProps) {
   );
 }
 
-function MapUnavailable() {
+function MapUnavailable({ description }: { description: string }) {
   return (
     <Box
       sx={{
@@ -233,13 +233,20 @@ function MapUnavailable() {
         <EmptyState
           icon={<MapIcon fontSize="inherit" />}
           title="Map unavailable"
-          description="Set VITE_MAPBOX_ACCESS_TOKEN in .env, then restart the frontend container to display the map."
+          description={description}
         />
       </Box>
     </Box>
   );
 }
 
+const MISSING_TOKEN_MESSAGE =
+  'Set VITE_MAPBOX_ACCESS_TOKEN in .env, then rebuild the frontend to display the map.';
+const NO_WEBGL_MESSAGE = 'This browser or device does not support WebGL, which the map needs.';
+
 export default function MapView(props: MapViewProps) {
-  return env.mapboxAccessToken ? <MapCanvas {...props} /> : <MapUnavailable />;
+  if (!env.mapboxAccessToken) return <MapUnavailable description={MISSING_TOKEN_MESSAGE} />;
+  // Mapbox throws without WebGL, which would otherwise unmount the whole app.
+  if (!mapboxgl.supported()) return <MapUnavailable description={NO_WEBGL_MESSAGE} />;
+  return <MapCanvas {...props} />;
 }

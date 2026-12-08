@@ -1,232 +1,271 @@
 # Weather-Aware Truck Routing
 
-A full-stack web app that helps a truck driver pick the **safest route** by weighing **weather along the route, cargo weight and travel time**. Built for the Spotter AI Full-Stack Developer assessment.
+A full-stack web app that helps truck drivers choose the **safest route** by combining **weather along the route**, **cargo weight** and **travel time**. Built for the Spotter AI Full-Stack Developer assessment.
 
-The driver enters an origin, a destination, a departure time, the load weight and a checkpoint interval (10 / 25 / 50 mi). The app fetches up to three alternative routes and estimates when the truck reaches each checkpoint. It checks the forecast **at that time**, scores risk using the assessment's weather and load rules, and recommends a route. Everything is shown on a map with a 0–48 h weather forecast slider.
+The driver enters an origin, a destination, a departure time, the load weight and a checkpoint interval (10 / 25 / 50 miles). The app fetches up to three alternative routes and estimates when the truck reaches each checkpoint. It checks the forecast **for that moment**, scores the risk with the assessment's weather and load rules, and recommends a route. Everything is shown on an interactive map with a 0–48 hour forecast slider.
 
-> **Project status: foundation stage.** See [Implemented vs planned](#implemented-vs-planned) for exactly what works today.
-
----
-
-## Technology stack
-
-| Layer | Technologies |
-|---|---|
-| Frontend | React 19, TypeScript (strict), Vite, Material UI, React Router, Axios, React Hook Form + Zod, Mapbox GL JS |
-| Backend | Python 3.12, Django 5.2, Django REST Framework, django-environ, django-cors-headers, Requests |
-| Database | PostgreSQL 16 |
-| External APIs | Mapbox (geocoding, directions, map tiles), Open-Meteo (hourly forecasts, no key) |
-| Infrastructure | Docker, Docker Compose |
-| Quality | pytest + pytest-django, Ruff, ESLint, `tsc` |
+> **Status:** the platform, the risk engine and the UI shell are complete and tested. Route and weather fetching are in progress. See [Project status](#project-status).
 
 ---
 
-## Architecture overview
+## Quick start
 
-```
-Browser (React + MUI)                      Django REST API  /api/v1/
-┌─────────────────────────────┐            ┌──────────────────────────────────────┐
-│ TripForm (RHF + Zod)        │  Axios     │ common   health check, error format  │
-│ RouteComparison cards       │ ─────────► │ trips    request validation, plans   │
-│ MapView (Mapbox GL JS)      │   JSON     │ routing  Mapbox geocode/directions,  │
-│ ForecastSlider (0–48 h)     │            │          checkpoints + ETAs          │
-└─────────────────────────────┘            │ weather  Open-Meteo, forecast-at-ETA │
-                                           │ risk     thresholds, load rules,     │
-                                           │          route metrics, ranking      │
-                                           └──────────────┬───────────────────────┘
-                                                          │
-                                                     PostgreSQL
-```
-
-**Backend principles**
-- Views handle HTTP only. Serializers validate input. Business logic lives in plain service modules (`rules.py`, `ranking.py`, `checkpoints.py`, …) that can be tested without HTTP.
-- **All risk thresholds live in one module:** [`backend/apps/risk/rules.py`](backend/apps/risk/rules.py). Nothing else (views, serializers, the frontend) contains a threshold value.
-- One settings file, [`backend/config/settings.py`](backend/config/settings.py). Development and production differ only through environment variables.
-- Every error response has the same shape: `{"error": {"code", "message", "details"}}`.
-
-**Frontend principles**
-- Folders are organised by feature (`features/trips`, `routes`, `weather`, `risk`). API calls go through `services/`, and API types live in `types/api.ts`.
-- MUI is the only component and styling system. The theme is in `src/theme/`.
-- The map is lazy-loaded in its own chunk because mapbox-gl is large.
-
----
-
-## Risk rules (summary)
-
-Thresholds come from the assessment brief. The brief's ranges overlap at their endpoints (rain 0.25 in/hr appears in both Moderate and High), and wind uses whole-number ranges that leave gaps (34.5 mph fits neither). We use one consistent convention **without changing any published number**:
-
-- A band's **lower bound is inclusive**, so 0.25 in/hr is High and 35.0 mph is High.
-- The brief writes No Travel as **strictly greater than** for rain (> 1.00) and snow (> 3.0), so exactly 1.00 in/hr stays Severe. Wind No Travel is **≥ 55 mph**.
-- Load rules use strict comparisons: 45–54 mph with **> 30,000 lb** gives No Travel, and 35–44 mph with **> 40,000 lb** gives Severe. Load rules only ever raise risk.
-- A checkpoint's level is the worst of wind (after load rules), rain and snow.
-- Routes are ranked by: fewest Severe miles, then fewest High miles, then lowest distance-weighted average risk, then shortest travel time. **Documented addition:** No Travel miles are compared first, because the brief doesn't rank them.
-
-Thresholds live in [`backend/apps/risk/rules.py`](backend/apps/risk/rules.py); every boundary is tested in [`backend/tests/`](backend/tests/).
-
----
-
-## Repository structure
-
-```text
-weather-aware-truck-routing/
-├── backend/
-│   ├── config/                 settings.py (single file), urls.py, asgi.py, wsgi.py
-│   ├── apps/
-│   │   ├── common/             health view, exception handler, base model, units
-│   │   ├── trips/              TripPlan model, request serializer, plan endpoint, services
-│   │   ├── routing/            Mapbox client, route/checkpoint types, checkpoint generation
-│   │   ├── weather/            Open-Meteo client, forecast-at-ETA matching
-│   │   └── risk/               rules.py (thresholds), assessment.py, ranking.py
-│   ├── requirements/           base.txt, development.txt, production.txt
-│   ├── tests/                  pytest suite
-│   ├── pyproject.toml          pytest + ruff config
-│   ├── Dockerfile
-│   └── manage.py
-├── frontend/
-│   ├── src/
-│   │   ├── components/         EmptyState, ApiStatusChip, map/MapView
-│   │   ├── features/           trips/ routes/ weather/ risk/
-│   │   ├── hooks/              useApiHealth
-│   │   ├── layouts/            AppLayout (AppBar + Drawer + main)
-│   │   ├── pages/              DashboardPage, NotFoundPage
-│   │   ├── services/           apiClient (Axios), tripService, healthService
-│   │   ├── theme/              MUI theme
-│   │   ├── types/              API contract types
-│   │   └── utils/              env, formatting
-│   ├── Dockerfile
-│   └── package.json
-├── docker-compose.yml
-├── .env.example
-└── README.md
-```
-
----
-
-## Prerequisites
-
-- **Docker Desktop** (or Docker Engine) with Compose v2: `docker compose version`
-- Optional, to run the frontend outside Docker: Node.js 24+ and npm
-- A **Mapbox account** for routing and the map (free tier). The app starts without one, but routing and the map stay disabled.
-
----
-
-## Environment setup
+**Prerequisite:** [Docker Desktop](https://www.docker.com/products/docker-desktop/) (or Docker Engine with Compose v2).
 
 ```bash
+git clone https://github.com/YENG-SEBASTIAN/weather-aware-truck-routing.git
+cd weather-aware-truck-routing
+
 cp .env.example .env
+python3 -c "import secrets; print(secrets.token_urlsafe(50))"   # paste into DJANGO_SECRET_KEY in .env
+
+docker compose up --build
 ```
 
-Then edit `.env`:
+This starts the **production stack**: gunicorn, nginx and PostgreSQL. When all three containers are healthy, open:
 
-| Variable | Required | Notes |
-|---|---|---|
-| `DJANGO_SECRET_KEY` | yes | Generate: `python3 -c "import secrets; print(secrets.token_urlsafe(50))"` |
-| `DATABASE_PASSWORD` | yes | Defaults to `weather_routing` for local development. Use a strong value anywhere else. |
-| `DATABASE_NAME`, `DATABASE_USER` | yes | Defaults in `.env.example` are fine |
-| `MAPBOX_ACCESS_TOKEN` | for routing | **Server-side** token for Geocoding + Directions |
-| `VITE_MAPBOX_ACCESS_TOKEN` | for the map | **Public** `pk.*` token, URL-restricted to your frontend domains |
-| `OPEN_METEO_BASE_URL` | no | Defaults to `https://api.open-meteo.com/v1`. No key needed. |
-| `VITE_API_BASE_URL` | no | Defaults to `http://localhost:8000/api/v1` |
+| URL | What |
+|---|---|
+| <http://localhost:8080> | Web app |
+| <http://localhost:8000/api/v1/health/> | API health check: `{"status":"ok","database":"ok"}` |
+| <http://localhost:8000/admin/> | Django admin |
 
-**Getting Mapbox tokens:** sign in at <https://account.mapbox.com/access-tokens/>. Use the default public token (or create one) for `VITE_MAPBOX_ACCESS_TOKEN`, and add URL restrictions for production. For `MAPBOX_ACCESS_TOKEN`, use a separate token that isn't URL-restricted, because it is called from the server.
+**What you should see:** the dashboard with a green **API online** badge (the browser reaching the API), the trip form, the route comparison panel, the risk legend and the forecast slider.
+- **Map:** add a Mapbox token (see [Configuration](#configuration)) to display it.
+- **Find Routes:** validates your input, then shows "Not available yet". The API returns `501` until route planning ships, rather than inventing results.
 
-**Security:** only `VITE_*` variables reach the browser, and Compose passes only those to the frontend container. Never put the Django secret key, database credentials or the server Mapbox token in a `VITE_*` variable. `.env` is git-ignored.
+```bash
+docker compose down      # stop (data is kept)
+docker compose down -v   # stop and delete the database volume
+```
 
 ---
 
-## Running the application (Docker)
+## Development mode (hot reload)
 
 ```bash
-docker compose up --build        # first run, or after dependency changes
-docker compose up -d             # later runs, in the background
-docker compose logs -f backend   # follow logs for one service
-docker compose down              # stop and remove containers (data is kept)
+docker compose -f docker-compose.dev.yml up --build
 ```
 
 | URL | What |
 |---|---|
-| <http://localhost:5173> | Frontend (Vite dev server) |
-| <http://localhost:8000/api/v1/health/> | Backend health check (`{"status":"ok","database":"ok"}`) |
-| <http://localhost:8000/admin/> | Django admin (create a user with `docker compose exec backend python manage.py createsuperuser`) |
+| <http://localhost:5173> | Vite dev server with hot module reload |
+| <http://localhost:8000/api/v1/> | Django dev server with autoreload and the browsable API |
 
-**How the services start:**
-- `db` (Postgres 16) stores data in the named volume `postgres_data` and has a `pg_isready` health check.
-- `backend` waits until `db` is **healthy**, runs migrations, then starts Django's dev server. It has its own health check against `/api/v1/health/`.
-- `frontend` runs the Vite dev server on port 5173.
-- Both `./backend` and `./frontend` are bind-mounted, so code changes hot-reload. If file changes are not picked up on your host, set `VITE_USE_POLLING=true` for the frontend.
+The source folders are bind-mounted into the containers, so edits apply immediately. `DJANGO_DEBUG` is forced on, and a placeholder secret key is used if `.env` has none. The dev and production stacks both use port 8000, so run one at a time.
 
-**Data persistence:** `docker compose down` keeps the database. `docker compose down -v` **deletes the volume and all data**.
+## Tests and code quality
 
----
-
-## Running tests and checks
+Run these while the dev stack is up:
 
 ```bash
-# Backend (runs against the Compose Postgres; the stack must be up)
-docker compose exec backend pytest
-docker compose exec backend ruff check .
-
-# Frontend
-docker compose exec frontend npm run typecheck
-docker compose exec frontend npm run lint
+docker compose -f docker-compose.dev.yml exec backend pytest            # 150 tests
+docker compose -f docker-compose.dev.yml exec backend ruff check .
+docker compose -f docker-compose.dev.yml exec frontend npm run typecheck
+docker compose -f docker-compose.dev.yml exec frontend npm run lint
 ```
 
-Backend tests cover: the health endpoint (healthy and database-down), trip input validation (serializer and endpoint), every boundary in the risk thresholds, the load rules (including a check that load rules never lower risk), and route ranking (each tie-break, floating-point noise, No Travel ordering).
+The backend tests cover every risk threshold boundary, the load rules (including a check that load can never *lower* risk), each route-ranking tie-break, trip input validation, and the health endpoint with the database up and down.
 
 ---
 
-## External API configuration
+## Technology
 
-| Provider | Used for | Key | Notes |
-|---|---|---|---|
-| Mapbox Geocoding v6 | Origin/destination to coordinates | `MAPBOX_ACCESS_TOKEN` | Called from the backend only |
-| Mapbox Directions v5 | Up to 3 routes (`alternatives=true`), per-segment `duration`/`distance` annotations for ETAs | `MAPBOX_ACCESS_TOKEN` | **No truck profile:** load weight affects risk scoring, not the road network |
-| Mapbox GL JS | Map rendering | `VITE_MAPBOX_ACCESS_TOKEN` | Public token |
-| Open-Meteo | Hourly wind, gusts, rain, snowfall in mph and inches | none | Imperial units requested from the API, so our code does no unit conversion |
-
-When `MAPBOX_ACCESS_TOKEN` is missing, routing endpoints will return `503 service_not_configured`. When `VITE_MAPBOX_ACCESS_TOKEN` is missing, the map area shows a "Map unavailable" message instead of failing.
-
----
-
-## Implemented vs planned
-
-**Implemented and tested**
-- Docker Compose dev environment: Postgres health check and persistent volume, backend waits for the database, hot reload for backend and frontend
-- `GET /api/v1/health/`: checks the database connection and returns 503 when it's down
-- `POST /api/v1/trips/plans/`: validates the request (locations, departure within the 16-day forecast range, load 0–100,000 lb, interval 10/25/50), then returns **501 Not Implemented**, because the planning pipeline isn't built yet
-- Risk engine: thresholds, boundary convention, load rules, checkpoint assessment, route metrics, ranking (`apps/risk`)
-- Standard error format, CORS, `TripPlan` model and admin
-- Frontend shell: AppBar, responsive Drawer, trip form with Zod validation, route-comparison empty/loading/error states, Mapbox map (sources and layers for routes, checkpoints and heatmap), 0–48 h forecast slider, live API status indicator
-
-**Prepared (interfaces only, not implemented)**
-- `routing/mapbox.py`: geocoding and directions calls
-- `routing/checkpoints.py`: checkpoint generation and ETA calculation
-- `weather/open_meteo.py`, `weather/forecast.py`: forecast fetching and choosing the forecast hour for an ETA
-- `trips/services.plan_trip`: the pipeline connecting the steps above
-- Corridor heatmap endpoint and data. The slider and map layer are in place, but no data reaches them yet.
-
----
-
-## Planned milestones
-
-| # | Milestone | Main work |
+| Layer | Stack | Why |
 |---|---|---|
-| 1 | Routing | Mapbox geocoding and directions, normalising up to 3 routes, checkpoint generation with ETAs from cumulative segment durations |
-| 2 | Weather | Batched Open-Meteo requests, deduplicating and caching checkpoint locations, choosing the forecast hour for each ETA |
-| 3 | Planning pipeline | `plan_trip` connecting routing, weather, risk and ranking; persisting `TripPlan`; final response serializer |
-| 4 | Map and comparison UI | Routes coloured by risk, checkpoint popups (ETA and weather), syncing the selected card with the map |
-| 5 | Corridor heatmap | Grid along the route corridor × 49 hourly frames in one response; the slider swaps frames on the client with no network request |
-| 6 | Deploy and polish | Hosting, README screenshots, Loom walkthrough |
+| Frontend | React 19, TypeScript (strict), Vite | Required by the brief (React); strict types catch mismatches with the API |
+| UI | Material UI | One consistent component and styling system |
+| Forms | React Hook Form + Zod | Instant validation that mirrors the backend's limits |
+| Map | Mapbox GL JS | WebGL map with GeoJSON line, circle and heatmap layers |
+| HTTP | Axios | One client that converts every failure into a typed `ApiError` |
+| Backend | Django 5.2, Django REST Framework | Required by the brief (Django) |
+| Config | django-environ, one `config/settings.py` | Dev and prod differ only by environment variables |
+| Database | PostgreSQL 16 | Stores trip plans |
+| External APIs | Mapbox (geocoding, directions), Open-Meteo (forecasts) | Open-Meteo is free and needs no key |
+| Serving | gunicorn, WhiteNoise, nginx | Production app server, compressed static files, SPA hosting |
+| Infra | Docker multi-stage builds, Docker Compose | One command for each environment |
 
 ---
 
-## Production deployment (how it differs)
+## How it works
 
-The Compose setup is for **development only**. Django's `runserver` and Vite's dev server are not production servers. A production deployment would:
+```
+ Driver input                 Backend pipeline (POST /api/v1/trips/plans/)
+ ─────────────                ─────────────────────────────────────────────────────────
+ origin, destination   ──►  1. Validate input                                  ✅ done
+ departure time             2. Geocode origin/destination (Mapbox)             ⏳
+ load weight (lb)           3. Fetch up to 3 routes + per-segment timings      ⏳
+ interval (10/25/50 mi)     4. Place checkpoints every N miles, compute ETAs   ⏳
+                            5. Forecast at each checkpoint's ETA (Open-Meteo)  ⏳
+                            6. Classify risk per checkpoint (+ load rules)     ✅ done
+                            7. Route metrics + ranking → recommendation        ✅ done
+                            8. Save the plan, return routes to the map         ⏳
+```
 
-- **Backend:** build with `--build-arg REQUIREMENTS=production` and run `gunicorn config.wsgi:application --bind 0.0.0.0:8000` instead of `runserver`. Set `DJANGO_DEBUG=False`, real `DJANGO_ALLOWED_HOSTS` and `DJANGO_CORS_ALLOWED_ORIGINS`, and run `python manage.py migrate` as a release step. Settings already turn on secure cookies and proxy SSL handling when `DEBUG` is off. Admin static files need `collectstatic` plus a static file server (e.g. WhiteNoise or a CDN), which is not set up yet.
-- **Frontend:** run `npm run build` and serve the static `frontend/dist/` folder from a CDN or static host (e.g. Vercel or Netlify), with `VITE_API_BASE_URL` pointing at the production API.
-- **Database:** a managed PostgreSQL instance with backups, instead of a container.
-- **Secrets:** stored in the hosting platform's environment settings, never in files. Use a URL-restricted public Mapbox token.
+**Accurate ETAs:** each checkpoint's arrival time comes from the routing provider's **per-segment durations**, not distance divided by average speed. Slow stretches such as cities and mountains push later checkpoints later, and the forecast is looked up for that exact time.
 
-None of the production steps above have been run or verified yet.
+## Risk rules and recommendation
+
+All thresholds live in **one module**, [`backend/apps/risk/rules.py`](backend/apps/risk/rules.py). No view, serializer or frontend file contains a threshold value.
+
+| Condition | Low | Moderate | High | Severe | No Travel |
+|---|---|---|---|---|---|
+| Wind (mph) | < 25 | 25–34 | 35–44 | 45–54 | ≥ 55 |
+| Rain (in/hr) | < 0.10 | 0.10–0.25 | 0.25–0.50 | 0.50–1.00 | > 1.00 |
+| Snow (in/hr) | < 0.5 | 0.5–1.0 | 1.0–2.0 | 2.0–3.0 | > 3.0 |
+
+**Load rules:** 45–54 mph with **> 30,000 lb** becomes No Travel, and 35–44 mph with **> 40,000 lb** becomes Severe. ≥ 55 mph is No Travel for any load.
+
+**Boundary convention.** The brief's ranges overlap at their endpoints (0.25 in/hr is in both Moderate and High), and wind uses whole-number ranges that leave gaps (34.5 mph fits neither). We resolve this **without changing any published number**:
+- A band's **lower bound is inclusive**, so 0.25 in/hr is High and 35.0 mph is High.
+- Where the brief writes No Travel as strictly **greater than** (rain > 1.00, snow > 3.0), exactly 1.00 in/hr stays Severe.
+- Load thresholds are strict: exactly 30,000 lb does not trigger the 45–54 mph rule.
+- A checkpoint's level is the **worst** of wind (after load rules), rain and snow.
+
+**Ranking:** fewest Severe miles, then fewest High miles, then lowest distance-weighted average risk, then shortest travel time. The brief never ranks **No Travel**, so it is compared **first**: a route with any No Travel miles never beats one without. Rounding (0.1 mi, 0.01 risk) stops floating-point noise from deciding a winner.
+
+---
+
+## Architecture
+
+```
+React + MUI (nginx in production)              Django REST API /api/v1/ (gunicorn)
+┌───────────────────────────────┐   Axios      ┌──────────────────────────────────────────┐
+│ TripForm (RHF + Zod)          │  ─────────►  │ common   health, error format, BaseModel │
+│ RouteComparison cards         │    JSON      │ trips    validation, TripPlan, endpoint  │
+│ MapView (Mapbox GL, lazy)     │              │ routing  Mapbox client, checkpoints/ETAs │
+│ ForecastSlider (0–48 h)       │              │ weather  Open-Meteo client, hour-at-ETA  │
+└───────────────────────────────┘              │ risk     rules, assessment, ranking      │
+                                               └────────────────────┬─────────────────────┘
+                                                                    │
+                                                               PostgreSQL
+```
+
+- **Views handle HTTP only.** Serializers validate input, and business logic lives in plain modules that can be tested without HTTP.
+- **`risk/` has no dependencies.** It takes raw numbers (mph, in/hr, lb), so it can be tested completely in isolation.
+- **One error format** for every endpoint: `{"error": {"code", "message", "details"}}`.
+- **The frontend never classifies weather.** It only displays the risk levels the API returns.
+- **The map loads in its own chunk** because mapbox-gl is large. Without a token or WebGL support, the map area shows a "Map unavailable" message instead of breaking the page.
+
+## API
+
+| Method | Path | Status |
+|---|---|---|
+| `GET` | `/api/v1/health/` | ✅ `200 {"status":"ok","database":"ok"}`, or `503` when the database is down |
+| `POST` | `/api/v1/trips/plans/` | ✅ validation; ⏳ the planning pipeline (returns `501` until it's built) |
+
+```bash
+DEPARTURE=$(python3 -c "import datetime as d; print((d.datetime.now(d.timezone.utc) + d.timedelta(hours=2)).isoformat())")
+curl -X POST http://localhost:8000/api/v1/trips/plans/ \
+  -H "Content-Type: application/json" \
+  -d "{\"origin\":\"Dallas, TX\",\"destination\":\"Denver, CO\",\"departure_at\":\"$DEPARTURE\",\"load_lb\":42000,\"interval_miles\":25}"
+```
+
+Validation rules: non-empty and different locations; departure no more than 15 minutes in the past and within 16 days (the forecast range); load 0–100,000 lb; interval 10, 25 or 50. An invalid request returns:
+
+```json
+{"error": {"code": "validation_error", "message": "The request contains invalid fields.",
+           "details": {"load_lb": ["Ensure this value is greater than or equal to 0."]}}}
+```
+
+---
+
+## Configuration
+
+Both Compose files read `.env`. Every variable is listed in [`.env.example`](.env.example).
+
+| Variable | Notes |
+|---|---|
+| `DJANGO_SECRET_KEY` | **Required** for `docker-compose.yml`. The backend refuses to start in production with a placeholder. |
+| `DJANGO_ALLOWED_HOSTS`, `DJANGO_CORS_ALLOWED_ORIGINS`, `DJANGO_CSRF_TRUSTED_ORIGINS` | Hostnames and origins of your deployment |
+| `DJANGO_SECURE_COOKIES`, `DJANGO_SECURE_SSL_REDIRECT`, `DJANGO_SECURE_HSTS_SECONDS` | HTTPS hardening. Leave off for local http; turn on behind TLS. |
+| `DATABASE_*` or `DATABASE_URL` | `DATABASE_URL` (provided by most hosts) overrides the individual parts |
+| `MAPBOX_ACCESS_TOKEN` | Server-side token for geocoding and directions |
+| `VITE_MAPBOX_ACCESS_TOKEN` | **Public** `pk.*` token for the map, URL-restricted to your domains |
+| `VITE_API_BASE_URL` | API URL baked into the frontend build |
+| `GUNICORN_WORKERS`, `BACKEND_PORT`, `FRONTEND_PORT` | Production server sizing and host ports |
+
+**Mapbox tokens:** create them at <https://account.mapbox.com/access-tokens/>. Only `VITE_*` values reach the browser. Never put the secret key, database credentials or the server token in a `VITE_*` variable. `.env` is git-ignored.
+
+---
+
+## Docker setup
+
+| File | Purpose |
+|---|---|
+| `docker-compose.yml` | **Production**: gunicorn + nginx + Postgres, health checks, restart policies, migrations on start |
+| `docker-compose.dev.yml` | **Development**: Django and Vite dev servers with bind mounts and hot reload |
+| `backend/Dockerfile` | Multi-stage: `development` and `production` (default). Production installs gunicorn, collects static files at build time and runs as a non-root user. |
+| `frontend/Dockerfile` | Multi-stage: `development` (Vite) and `production` (default). Production builds the static bundle and serves it from nginx with SPA fallback, gzip and long-lived caching for hashed assets. |
+| `backend/entrypoint.sh` | Runs `migrate` when `DJANGO_MIGRATE_ON_START=true`, then starts the server |
+
+**Production behaviour, verified locally:** `DEBUG` off, JSON-only API, admin static files served by WhiteNoise (hashed, gzipped, cached for a year), gunicorn workers, nginx SPA routing, CORS limited to configured origins, all containers healthy.
+
+## Deploying
+
+**On a single server (VM):** copy the repo, fill in `.env` for your domain, then run:
+
+```bash
+docker compose up -d --build
+```
+
+Put a TLS-terminating reverse proxy in front (Caddy, Traefik, nginx or a cloud load balancer). Then set `DJANGO_SECURE_COOKIES=True`, `DJANGO_SECURE_SSL_REDIRECT=True` and a non-zero `DJANGO_SECURE_HSTS_SECONDS`. `python manage.py check --deploy` then has no warnings left to report.
+
+**On a container platform** (Render, Railway, Fly.io, ECS, …):
+- **Backend:** build `backend/Dockerfile`, which targets production by default. The image listens on `$PORT` (default 8000) and accepts `DATABASE_URL`. Run `python manage.py migrate` as a release command, or set `DJANGO_MIGRATE_ON_START=true` for a single instance.
+- **Frontend:** build `frontend/Dockerfile` with `--build-arg VITE_API_BASE_URL=https://your-api/api/v1` (and the public Mapbox token). Alternatively, run `npm run build` and serve `frontend/dist/` from any static host.
+
+The platform route hasn't been tested yet; the Compose route above has.
+
+---
+
+## Project status
+
+| Area | State |
+|---|---|
+| Docker (dev and prod), settings, health check, error format | ✅ Done |
+| Risk engine: thresholds, load rules, checkpoint scoring, ranking | ✅ Done, fully tested |
+| Trip input validation (backend and frontend) | ✅ Done |
+| Dashboard shell: form, comparison states, map, slider, API status | ✅ Done |
+| Mapbox geocoding and directions, checkpoints with ETAs | ⏳ Next |
+| Open-Meteo forecasts matched to ETAs | ⏳ |
+| Planning pipeline and saved plans | ⏳ |
+| Routes and checkpoints on the map, popups | ⏳ |
+| Corridor weather heatmap (49 hourly frames, client-side slider) | ⏳ |
+
+## Design decisions
+
+- **Mapbox has no truck profile.** Load weight changes risk scoring, not the roads chosen. Because the routing client returns plain route objects, a truck-aware provider (HERE, TomTom) would only need a new client.
+- **No Travel ranks first.** The brief doesn't place it, and a route with No Travel miles should never be recommended over one without.
+- **Forecast hour per ETA.** Wind uses the nearest forecast hour, since it's an instantaneous value. Rain and snow use the hour containing the ETA, since Open-Meteo reports them as hourly totals.
+- **Imperial units straight from Open-Meteo** (mph, inches), so the risk rules need no unit conversion.
+- **501 rather than fake data** while the pipeline is unfinished.
+- **One settings file** driven by environment variables, instead of per-environment settings modules.
+
+## Repository structure
+
+```text
+├── backend/
+│   ├── config/            settings.py (single file), urls.py, wsgi.py, asgi.py
+│   ├── apps/
+│   │   ├── common/        health check, error handler, BaseModel (UUID id + timestamps)
+│   │   ├── trips/         TripPlan model, request validation, plan endpoint
+│   │   ├── routing/       Mapbox client, checkpoint generation (in progress)
+│   │   ├── weather/       Open-Meteo client, forecast-at-ETA (in progress)
+│   │   └── risk/          rules.py, assessment.py, ranking.py
+│   ├── tests/             pytest suite
+│   ├── requirements/      base / development / production
+│   ├── Dockerfile
+│   └── entrypoint.sh
+├── frontend/
+│   ├── src/
+│   │   ├── features/      trips, routes, weather, risk
+│   │   ├── components/    shared UI, map/MapView
+│   │   ├── services/      Axios client, API calls
+│   │   ├── layouts/ pages/ hooks/ theme/ types/ utils/
+│   ├── nginx.conf
+│   └── Dockerfile
+├── docker-compose.yml      production
+├── docker-compose.dev.yml  development
+└── .env.example
+```
