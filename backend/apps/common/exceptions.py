@@ -18,6 +18,18 @@ class ServiceNotConfigured(APIException):
     default_code = "service_not_configured"
 
 
+class LocationNotFound(APIException):
+    status_code = status.HTTP_400_BAD_REQUEST
+    default_detail = "No location matched the search text."
+    default_code = "location_not_found"
+
+
+class RouteNotFound(APIException):
+    status_code = status.HTTP_400_BAD_REQUEST
+    default_detail = "No drivable route was found between these locations."
+    default_code = "route_not_found"
+
+
 class FeatureNotImplemented(APIException):
     status_code = status.HTTP_501_NOT_IMPLEMENTED
     default_detail = "This feature is not implemented yet."

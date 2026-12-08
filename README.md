@@ -4,7 +4,7 @@ A full-stack web app that helps truck drivers choose the **safest route** by com
 
 The driver enters an origin, a destination, a departure time, the load weight and a checkpoint interval (10 / 25 / 50 miles). The app fetches up to three alternative routes and estimates when the truck reaches each checkpoint. It checks the forecast **for that moment**, scores the risk with the assessment's weather and load rules, and recommends a route. Everything is shown on an interactive map with a 0–48 hour forecast slider.
 
-> **Status:** the platform, the risk engine and the UI shell are complete and tested. Route and weather fetching are in progress. See [Project status](#project-status).
+> **Status:** the platform, the risk engine, routing with checkpoints and the UI shell are complete and tested. Weather fetching and the planning pipeline are in progress. See [Project status](#project-status).
 
 ---
 
@@ -60,13 +60,13 @@ The source folders are bind-mounted into the containers, so edits apply immediat
 Run these while the dev stack is up:
 
 ```bash
-docker compose -f docker-compose.dev.yml exec backend pytest            # 150 tests
+docker compose -f docker-compose.dev.yml exec backend pytest            # 216 tests
 docker compose -f docker-compose.dev.yml exec backend ruff check .
 docker compose -f docker-compose.dev.yml exec frontend npm run typecheck
 docker compose -f docker-compose.dev.yml exec frontend npm run lint
 ```
 
-The backend tests cover every risk threshold boundary, the load rules (including a check that load can never *lower* risk), each route-ranking tie-break, trip input validation, and the health endpoint with the database up and down.
+The backend tests cover every risk threshold boundary, the load rules (including a check that load can never *lower* risk), each route-ranking tie-break, checkpoint placement and ETAs (including a slow middle section), the Mapbox client and its three-route fallback against Mapbox-shaped responses, trip input validation, and the health endpoint with the database up and down.
 
 ---
 
@@ -94,9 +94,9 @@ The backend tests cover every risk threshold boundary, the load rules (including
  Driver input                 Backend pipeline (POST /api/v1/trips/plans/)
  ─────────────                ─────────────────────────────────────────────────────────
  origin, destination   ──►  1. Validate input                                  ✅ done
- departure time             2. Geocode origin/destination (Mapbox)             ⏳
- load weight (lb)           3. Fetch up to 3 routes + per-segment timings      ⏳
- interval (10/25/50 mi)     4. Place checkpoints every N miles, compute ETAs   ⏳
+ departure time             2. Geocode origin/destination (Mapbox)             ✅ done
+ load weight (lb)           3. Fetch up to 3 routes + per-segment timings      ✅ done
+ interval (10/25/50 mi)     4. Place checkpoints every N miles, compute ETAs   ✅ done
                             5. Forecast at each checkpoint's ETA (Open-Meteo)  ⏳
                             6. Classify risk per checkpoint (+ load rules)     ✅ done
                             7. Route metrics + ranking → recommendation        ✅ done
@@ -228,8 +228,8 @@ The platform route hasn't been tested yet; the Compose route above has.
 | Risk engine: thresholds, load rules, checkpoint scoring, ranking | ✅ Done, fully tested |
 | Trip input validation (backend and frontend) | ✅ Done |
 | Dashboard shell: form, comparison states, map, slider, API status | ✅ Done |
-| Mapbox geocoding and directions, checkpoints with ETAs | ⏳ Next |
-| Open-Meteo forecasts matched to ETAs | ⏳ |
+| Mapbox geocoding and directions, three-route fallback, checkpoints with ETAs | ✅ Done, tested |
+| Open-Meteo forecasts matched to ETAs | ⏳ Next |
 | Planning pipeline and saved plans | ⏳ |
 | Routes and checkpoints on the map, popups | ⏳ |
 | Corridor weather heatmap (49 hourly frames, client-side slider) | ⏳ |
@@ -237,6 +237,8 @@ The platform route hasn't been tested yet; the Compose route above has.
 ## Design decisions
 
 - **Mapbox has no truck profile.** Load weight changes risk scoring, not the roads chosen. Because the routing client returns plain route objects, a truck-aware provider (HERE, TomTom) would only need a new client.
+- **Always aiming for three routes.** Mapbox often returns only one or two. The backend then requests routes through via-points offset to each side of the primary route's midpoint (15%, then 8% of the straight-line distance). It drops candidates that are more than 1.5× longer or slower, mostly share the same road, or drive out to the via-point and back. When no good third road exists (Seattle → Portland, for example), it returns fewer routes rather than a bad one.
+- **Geocoding is limited to the US** and returns the matched place name, because geocoding is fuzzy and the driver should see what their text resolved to.
 - **No Travel ranks first.** The brief doesn't place it, and a route with No Travel miles should never be recommended over one without.
 - **Forecast hour per ETA.** Wind uses the nearest forecast hour, since it's an instantaneous value. Rain and snow use the hour containing the ETA, since Open-Meteo reports them as hourly totals.
 - **All times are UTC**, both the departure input and every displayed time, matching the backend. Everyone sees the same values whatever their time zone.
@@ -252,7 +254,7 @@ The platform route hasn't been tested yet; the Compose route above has.
 │   ├── apps/
 │   │   ├── common/        health check, error handler, BaseModel (UUID id + timestamps)
 │   │   ├── trips/         TripPlan model, request validation, plan endpoint
-│   │   ├── routing/       Mapbox client, checkpoint generation (in progress)
+│   │   ├── routing/       Mapbox client, three-route fallback, checkpoints with ETAs
 │   │   ├── weather/       Open-Meteo client, forecast-at-ETA (in progress)
 │   │   └── risk/          rules.py, assessment.py, ranking.py
 │   ├── tests/             pytest suite

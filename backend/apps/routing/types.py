@@ -9,6 +9,13 @@ class Coordinate:
 
 
 @dataclass(frozen=True)
+class GeocodedPlace:
+    # What the search text resolved to; geocoding is fuzzy, so the user should see it.
+    label: str
+    coordinate: Coordinate
+
+
+@dataclass(frozen=True)
 class RouteOption:
     route_id: str
     geometry: list[tuple[float, float]]  # (lon, lat)
