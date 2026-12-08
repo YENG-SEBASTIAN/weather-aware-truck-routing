@@ -6,7 +6,6 @@ import { FORECAST_HOURS_MAX } from '../heatmap';
 interface ForecastSliderProps {
   hour: number;
   onChange: (hour: number) => void;
-  /** Time of hour 0 (the trip's departure). Null before a trip is planned. */
   startTime: Date | null;
   hasData: boolean;
 }

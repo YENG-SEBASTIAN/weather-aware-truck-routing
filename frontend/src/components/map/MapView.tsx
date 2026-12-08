@@ -49,7 +49,6 @@ function toRouteFeatures(routes: RouteOption[], selectedRouteId: string | null):
   };
 }
 
-/** Checkpoints of the selected route only, which keeps the map readable. */
 function toCheckpointFeatures(
   routes: RouteOption[],
   selectedRouteId: string | null,
@@ -139,7 +138,6 @@ function MapCanvas({ routes, selectedRouteId, heatmapFrame }: MapViewProps) {
   const [isLoaded, setIsLoaded] = useState(false);
   const [mapError, setMapError] = useState<string | null>(null);
 
-  // Create the map once.
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -173,7 +171,7 @@ function MapCanvas({ routes, selectedRouteId, heatmapFrame }: MapViewProps) {
         .addTo(map);
     });
 
-    // Keep the canvas sized correctly when the sidebar opens/closes.
+    // Resize when the sidebar toggles.
     const resizeObserver = new ResizeObserver(() => map.resize());
     resizeObserver.observe(container);
 
@@ -192,7 +190,7 @@ function MapCanvas({ routes, selectedRouteId, heatmapFrame }: MapViewProps) {
     setSourceData(map, SOURCE_IDS.checkpoints, toCheckpointFeatures(routes, selectedRouteId));
   }, [isLoaded, routes, selectedRouteId]);
 
-  // Fit the view only when a new set of routes arrives, not on every selection.
+  // Fit only when new routes arrive, not on selection.
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !isLoaded || routes.length === 0) return;

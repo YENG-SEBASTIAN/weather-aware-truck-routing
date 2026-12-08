@@ -25,7 +25,7 @@ export const tripFormSchema = z
   .object({
     origin: location('an origin'),
     destination: location('a destination'),
-    // `datetime-local` value, interpreted in the browser's time zone.
+    // datetime-local value in the browser's time zone
     departureAt: z
       .string()
       .min(1, 'Choose a departure time')
@@ -52,7 +52,6 @@ export const tripFormSchema = z
 
 export type TripFormValues = z.infer<typeof tripFormSchema>;
 
-/** Defaults: departure at the next quarter hour, 25-mile checkpoints, load left blank. */
 export function getDefaultTripFormValues(now: Date = new Date()): Partial<TripFormValues> {
   const departure = new Date(now);
   const roundedMinutes =

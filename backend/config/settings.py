@@ -1,16 +1,8 @@
-"""
-Django settings for the Weather-Aware Truck Routing backend.
-
-This is the project's ONLY settings module. Development and production differ
-through environment variables (loaded with django-environ), never through
-separate settings files.
-"""
-
 from pathlib import Path
 
 import environ
 
-BASE_DIR = Path(__file__).resolve().parent.parent  # backend/
+BASE_DIR = Path(__file__).resolve().parent.parent
 REPO_ROOT = BASE_DIR.parent
 
 env = environ.Env(
@@ -25,14 +17,11 @@ env = environ.Env(
     EXTERNAL_API_TIMEOUT_SECONDS=(float, 10.0),
 )
 
-# Running outside Docker: read the repository-level .env if present.
-# Inside Docker, Compose injects the same variables, and real environment
-# variables always take precedence over the file.
 _env_file = REPO_ROOT / ".env"
 if _env_file.exists():
     environ.Env.read_env(_env_file, overwrite=False)
 
-# --- Core -------------------------------------------------------------------
+# Core
 
 SECRET_KEY = env("DJANGO_SECRET_KEY")
 DEBUG = env("DJANGO_DEBUG")
@@ -87,7 +76,7 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
 
-# --- Database ---------------------------------------------------------------
+# Database
 
 DATABASES = {
     "default": {
@@ -104,22 +93,21 @@ DATABASES = {
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-# --- Internationalisation ---------------------------------------------------
+# Internationalisation
 
 LANGUAGE_CODE = "en-us"
-TIME_ZONE = "UTC"  # All timestamps are stored and computed in UTC.
+TIME_ZONE = "UTC"
 USE_I18N = True
 USE_TZ = True
 
-# --- Static files -----------------------------------------------------------
+# Static files
 
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
-# --- Django REST Framework --------------------------------------------------
+# Django REST Framework
 
 REST_FRAMEWORK = {
-    # The API is public and stateless for this assessment: no auth, no sessions.
     "DEFAULT_AUTHENTICATION_CLASSES": [],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.AllowAny"],
     "DEFAULT_RENDERER_CLASSES": (
@@ -131,19 +119,18 @@ REST_FRAMEWORK = {
     "UNAUTHENTICATED_USER": None,
 }
 
-# --- CORS -------------------------------------------------------------------
+# CORS
 
 CORS_ALLOWED_ORIGINS = env("DJANGO_CORS_ALLOWED_ORIGINS")
 
-# --- External services ------------------------------------------------------
-# Server-side credentials only. Never expose these to the frontend.
+# External services (server-side only)
 
 MAPBOX_ACCESS_TOKEN = env("MAPBOX_ACCESS_TOKEN")
 MAPBOX_BASE_URL = env("MAPBOX_BASE_URL")
 OPEN_METEO_BASE_URL = env("OPEN_METEO_BASE_URL")
 EXTERNAL_API_TIMEOUT_SECONDS = env("EXTERNAL_API_TIMEOUT_SECONDS")
 
-# --- Production hardening (enabled automatically when DEBUG is off) ---------
+# Production hardening
 
 if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
@@ -151,7 +138,7 @@ if not DEBUG:
     CSRF_COOKIE_SECURE = True
     SECURE_CONTENT_TYPE_NOSNIFF = True
 
-# --- Logging ----------------------------------------------------------------
+# Logging
 
 LOGGING = {
     "version": 1,

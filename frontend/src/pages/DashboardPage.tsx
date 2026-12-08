@@ -10,7 +10,7 @@ import { buildHeatmapFrame } from '../features/weather/heatmap';
 import { AppLayout } from '../layouts/AppLayout';
 import type { HeatmapResponse, RouteOption, TripPlanRequest } from '../types/api';
 
-// mapbox-gl is large: load it in its own chunk so the form is interactive sooner.
+// mapbox-gl is large, so it loads in its own chunk.
 const MapView = lazy(() => import('../components/map/MapView'));
 
 const NO_ROUTES: RouteOption[] = [];
@@ -26,8 +26,7 @@ export function DashboardPage() {
   const departureAt = state.status === 'idle' ? null : state.request.departure_at;
   const departureTime = useMemo(() => (departureAt ? new Date(departureAt) : null), [departureAt]);
 
-  // Planned (heatmap milestone): fetched from GET /trips/plans/{id}/heatmap/.
-  // Until that endpoint exists there is no heatmap data, so none is shown.
+  // Planned: GET /trips/plans/{id}/heatmap/
   const heatmap: HeatmapResponse | null = null;
   const heatmapFrame = useMemo(
     () => buildHeatmapFrame(heatmap, forecastHour),

@@ -1,6 +1,4 @@
-# Development image: runs the Vite dev server with hot reload.
-# Production does NOT use this server: build static files with `npm run build`
-# and serve frontend/dist from a CDN/static host (see README).
+# Dev server only; production serves the static build (see README).
 FROM node:24-alpine
 
 WORKDIR /app

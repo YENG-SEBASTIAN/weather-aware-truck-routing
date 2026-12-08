@@ -10,7 +10,7 @@ export type TripPlanState =
   | { status: 'success'; request: TripPlanRequest; data: TripPlanResponse }
   | { status: 'error'; request: TripPlanRequest; error: ApiError };
 
-/** Submits a trip and tracks the request lifecycle. A new submit cancels the previous one. */
+// A new submit cancels the previous request.
 export function useTripPlan() {
   const [state, setState] = useState<TripPlanState>({ status: 'idle' });
   const controllerRef = useRef<AbortController | null>(null);

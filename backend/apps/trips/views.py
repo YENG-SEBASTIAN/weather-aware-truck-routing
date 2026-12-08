@@ -8,8 +8,6 @@ from .services import plan_trip
 
 
 class TripPlanCreateView(APIView):
-    """POST trip details, receive ranked route options. HTTP handling only."""
-
     def post(self, request: Request) -> Response:
         serializer = TripPlanRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)

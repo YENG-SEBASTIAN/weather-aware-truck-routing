@@ -6,7 +6,6 @@ export type ApiHealthStatus = 'checking' | 'online' | 'degraded' | 'offline';
 
 const POLL_INTERVAL_MS = 30_000;
 
-/** Polls GET /health/ so the UI can show whether the backend (and its database) is reachable. */
 export function useApiHealth(): ApiHealthStatus {
   const [status, setStatus] = useState<ApiHealthStatus>('checking');
 

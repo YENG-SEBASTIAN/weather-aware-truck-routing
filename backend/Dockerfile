@@ -1,6 +1,4 @@
-# Backend image. Defaults to the development dependency set used by Compose.
-# Production builds pass --build-arg REQUIREMENTS=production and override the
-# command with gunicorn (see README "Production deployment").
+# Dev image by default; production uses REQUIREMENTS=production and gunicorn.
 FROM python:3.12-slim
 
 ARG REQUIREMENTS=development

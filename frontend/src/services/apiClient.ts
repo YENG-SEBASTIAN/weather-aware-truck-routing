@@ -3,7 +3,7 @@ import axios from 'axios';
 import type { ApiErrorBody } from '../types/api';
 import { env } from '../utils/env';
 
-const REQUEST_TIMEOUT_MS = 30_000; // route planning calls several external APIs
+const REQUEST_TIMEOUT_MS = 30_000;
 
 export const apiClient = axios.create({
   baseURL: env.apiBaseUrl,
@@ -11,7 +11,6 @@ export const apiClient = axios.create({
   headers: { 'Content-Type': 'application/json' },
 });
 
-/** Normalised error for every failed API call. */
 export class ApiError extends Error {
   readonly code: string;
   readonly status: number | null;

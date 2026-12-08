@@ -10,8 +10,6 @@ logger = logging.getLogger(__name__)
 
 
 class HealthCheckView(APIView):
-    """Liveness + database connectivity check. Returns 503 if Postgres is unreachable."""
-
     def get(self, request: Request) -> Response:
         try:
             with connection.cursor() as cursor:

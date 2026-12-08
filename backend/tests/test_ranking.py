@@ -1,5 +1,3 @@
-"""Route metrics and the recommendation order (docs/02 §4–5)."""
-
 import pytest
 
 from apps.risk.ranking import SegmentExposure, rank_routes, summarize_route
@@ -36,7 +34,7 @@ class TestSummarizeRoute:
         assert summary.high_miles == 50
         assert summary.severe_miles == 50
         assert summary.no_travel_miles == 0
-        # (100*0 + 50*2 + 50*3) / 200 = 1.25 (weighted by miles, not by checkpoint count)
+        # (100*0 + 50*2 + 50*3) / 200
         assert summary.average_risk == pytest.approx(1.25)
 
     def test_short_final_segment_counts_proportionally(self) -> None:
@@ -80,7 +78,7 @@ class TestRankRoutes:
         assert ranked_ids(a, b) == ["b", "a"]  # high miles tie at 0.1 mi -> faster wins
 
     def test_any_no_travel_ranks_below_routes_without_it(self) -> None:
-        # Documented addition (D3): No Travel is compared before Severe miles.
+        # D3: No Travel is compared before Severe miles
         one_no_travel_mile = route("nt", 8, (199, L), (1, NT))
         lots_of_severe = route("severe", 10, (0, L), (200, S))
 

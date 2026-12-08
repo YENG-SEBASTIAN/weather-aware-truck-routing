@@ -1,32 +1,16 @@
-"""
-Route-level risk metrics and route recommendation.
-
-Ranking order from the brief:
-    1. Fewest Severe miles
-    2. Fewest High miles
-    3. Lowest average risk
-    4. Shortest travel time
-
-Documented addition (docs/05-decisions-log.md, D3): the brief never mentions
-No Travel. A route with any No Travel miles must not beat one without, so
-No Travel miles are compared BEFORE the brief's four criteria. When no route
-has No Travel miles, the ordering is exactly the brief's.
-"""
-
+# Brief's ranking order, with No Travel miles compared first (docs D3).
 from collections.abc import Sequence
 from dataclasses import dataclass
 
 from .rules import RiskLevel
 
-# Rounding prevents floating-point noise from deciding a winner.
-MILES_PRECISION = 1  # decimal places (0.1 mi)
-AVERAGE_RISK_PRECISION = 2  # decimal places
+# Rounding stops floating-point noise from deciding a winner.
+MILES_PRECISION = 1
+AVERAGE_RISK_PRECISION = 2
 
 
 @dataclass(frozen=True)
 class SegmentExposure:
-    """Miles of route represented by one checkpoint, and that checkpoint's level."""
-
     miles: float
     level: RiskLevel
 
@@ -37,7 +21,7 @@ class RouteRiskSummary:
     total_miles: float
     duration_seconds: float
     miles_by_level: dict[RiskLevel, float]
-    average_risk: float  # distance-weighted mean of RiskLevel scores (0–4)
+    average_risk: float  # distance-weighted, 0–4
 
     @property
     def no_travel_miles(self) -> float:
@@ -88,8 +72,5 @@ def ranking_key(summary: RouteRiskSummary) -> tuple[float, float, float, float, 
 
 
 def rank_routes(summaries: Sequence[RouteRiskSummary]) -> list[RouteRiskSummary]:
-    """Return routes best-first. The first element is the recommended route.
-
-    Sorting is stable, so fully tied routes keep the provider's original order.
-    """
+    # Best first; stable sort keeps provider order on full ties.
     return sorted(summaries, key=ranking_key)

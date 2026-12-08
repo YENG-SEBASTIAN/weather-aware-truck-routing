@@ -23,7 +23,6 @@ export function formatDateTime(value: Date | string): string {
   });
 }
 
-/** Local time formatted for an `<input type="datetime-local">` value. */
 export function toDateTimeLocalValue(date: Date): string {
   const pad = (n: number) => n.toString().padStart(2, '0');
   return (

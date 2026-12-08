@@ -1,13 +1,4 @@
-"""
-Open-Meteo forecast integration (no API key required).
-
-Status: interface only. The HTTP call is implemented in the weather milestone.
-
-We request imperial units directly from the API so no unit conversion happens
-in our code: wind in mph, precipitation and snowfall in inches. Hourly values
-for rain/snowfall are totals over the preceding hour, i.e. in/hr.
-"""
-
+# Interface only. Imperial units are requested, so no conversion is needed.
 from collections.abc import Sequence
 from datetime import datetime
 
@@ -23,7 +14,7 @@ UNIT_PARAMS = {
     "precipitation_unit": "inch",
     "timezone": "UTC",
 }
-# Open-Meteo accepts many coordinates per request; batching keeps URLs short.
+# Batching keeps request URLs short.
 MAX_COORDINATES_PER_REQUEST = 100
 
 
@@ -42,5 +33,4 @@ class OpenMeteoClient:
     def get_hourly_forecasts(
         self, coordinates: Sequence[Coordinate], start: datetime, end: datetime
     ) -> list[list[WeatherConditions]]:
-        """Hourly forecasts for each coordinate (same order as input) between start and end."""
         raise NotImplementedError("Planned: weather milestone")

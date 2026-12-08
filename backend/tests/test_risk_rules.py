@@ -1,5 +1,3 @@
-"""Boundary tests for the assessment's weather thresholds (docs/02 §1)."""
-
 import math
 
 import pytest
@@ -23,7 +21,7 @@ L, M, H, S, NT = (
         (24.9, L),
         (25.0, M),  # "25–34" Moderate
         (34.0, M),
-        (34.9, M),  # gap between integer ranges -> stays in lower band
+        (34.9, M),  # integer-range gap stays in the lower band
         (35.0, H),
         (44.9, H),
         (45.0, S),
@@ -43,7 +41,7 @@ def test_wind_boundaries(wind_mph, expected) -> None:
         (0.099, L),
         (0.10, M),
         (0.249, M),
-        (0.25, H),  # overlapping endpoint resolved to the higher band
+        (0.25, H),  # shared endpoint goes to the higher band
         (0.499, H),
         (0.50, S),
         (1.00, S),  # No Travel is strictly ">1.00"

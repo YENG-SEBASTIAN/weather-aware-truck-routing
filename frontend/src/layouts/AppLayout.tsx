@@ -20,7 +20,6 @@ interface AppLayoutProps {
   children: ReactNode;
 }
 
-/** App shell: top bar, sidebar (permanent on desktop, slide-over on mobile), main area. */
 export function AppLayout({ sidebar, children }: AppLayoutProps) {
   const theme = useTheme();
   const isDesktop = useMediaQuery(theme.breakpoints.up('md'));

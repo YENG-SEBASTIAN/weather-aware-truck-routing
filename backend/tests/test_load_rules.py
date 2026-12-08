@@ -1,5 +1,3 @@
-"""Load-dependent wind rules (docs/02 §2). Load thresholds are strict '>' comparisons."""
-
 import pytest
 
 from apps.risk.rules import RiskLevel, classify_wind, classify_wind_with_load
@@ -20,7 +18,7 @@ from apps.risk.rules import RiskLevel, classify_wind, classify_wind_with_load
         (35.0, 40_000, RiskLevel.HIGH),  # exactly 40,000 is not "> 40,000"
         (35.0, 40_001, RiskLevel.SEVERE),
         (44.9, 45_000, RiskLevel.SEVERE),
-        # 35–44 mph with 30,001–40,000 lb: only the 45–54 rule mentions 30k
+        # The 30k rule only applies at 45–54 mph
         (40.0, 35_000, RiskLevel.HIGH),
         # Below 35 mph, load never matters
         (34.9, 100_000, RiskLevel.MODERATE),
