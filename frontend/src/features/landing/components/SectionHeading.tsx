@@ -1,6 +1,6 @@
 import { Box, Typography } from '@mui/material';
 
-import { LANDING_COLORS } from '../styles';
+import { BRAND_COLORS } from '../../../theme/brand';
 
 interface SectionHeadingProps {
   eyebrow: string;
@@ -17,7 +17,7 @@ export function SectionHeading({ eyebrow, title, subtitle, light = false }: Sect
         sx={{
           fontWeight: 700,
           letterSpacing: 2,
-          color: LANDING_COLORS.orange,
+          color: BRAND_COLORS.orange,
         }}
       >
         {eyebrow}

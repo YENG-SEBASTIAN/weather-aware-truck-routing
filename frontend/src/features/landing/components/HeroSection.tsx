@@ -3,8 +3,9 @@ import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import { Box, Button, Chip, Container, Stack, Typography } from '@mui/material';
 import { Link as RouterLink } from 'react-router';
 
+import { BRAND_COLORS } from '../../../theme/brand';
 import { PATHS } from '../../../paths';
-import { GLASS_SURFACE, LANDING_COLORS, NAV_HEIGHT, SECTION_IDS, SOLID_BUTTON } from '../styles';
+import { GLASS_SURFACE, NAV_HEIGHT, SECTION_IDS } from '../styles';
 import { RouteIllustration } from './RouteIllustration';
 
 const HIGHLIGHTS = [
@@ -18,7 +19,7 @@ export function HeroSection() {
     <Box
       component="section"
       sx={{
-        bgcolor: LANDING_COLORS.navy,
+        bgcolor: BRAND_COLORS.navy,
         color: 'common.white',
         pt: `${NAV_HEIGHT + 56}px`,
         pb: { xs: 8, md: 12 },
@@ -49,7 +50,7 @@ export function HeroSection() {
               }}
             >
               Choose the{' '}
-              <Box component="span" sx={{ color: LANDING_COLORS.amber }}>
+              <Box component="span" sx={{ color: BRAND_COLORS.amber }}>
                 safest road
               </Box>
               , not just the fastest one.
@@ -69,13 +70,13 @@ export function HeroSection() {
 
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ mt: 4 }}>
               <Button
+                color="secondary"
                 component={RouterLink}
                 to={PATHS.planner}
                 size="large"
                 variant="contained"
                 endIcon={<ArrowForwardIcon />}
                 sx={{
-                  ...SOLID_BUTTON,
                   px: 3.5,
                   py: 1.5,
                   fontSize: '1rem',
@@ -106,7 +107,7 @@ export function HeroSection() {
             >
               {HIGHLIGHTS.map((item) => (
                 <Stack key={item} direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                  <CheckCircleIcon sx={{ fontSize: 18, color: LANDING_COLORS.cyan }} />
+                  <CheckCircleIcon sx={{ fontSize: 18, color: BRAND_COLORS.cyan }} />
                   <Typography sx={{ fontSize: 14, color: 'rgba(255, 255, 255, 0.85)' }}>
                     {item}
                   </Typography>

@@ -1,4 +1,3 @@
-import LocalShippingIcon from '@mui/icons-material/LocalShipping';
 import MenuIcon from '@mui/icons-material/Menu';
 import {
   AppBar,
@@ -14,6 +13,7 @@ import { useState, type ReactNode } from 'react';
 import { Link as RouterLink } from 'react-router';
 
 import { ApiStatusChip } from '../components/ApiStatusChip';
+import { BrandMark } from '../components/BrandMark';
 import { PATHS } from '../paths';
 import { SIDEBAR_WIDTH } from '../theme';
 
@@ -36,8 +36,8 @@ export function AppLayout({ sidebar, children }: AppLayoutProps) {
 
   return (
     <Box sx={{ display: 'flex', height: '100vh', overflow: 'hidden' }}>
-      <AppBar position="fixed" sx={{ zIndex: (t) => t.zIndex.drawer + 1 }}>
-        <Toolbar>
+      <AppBar position="fixed" elevation={0} sx={{ zIndex: (t) => t.zIndex.drawer + 1 }}>
+        <Toolbar sx={{ gap: 1 }}>
           {!isDesktop && (
             <IconButton
               color="inherit"
@@ -53,10 +53,10 @@ export function AppLayout({ sidebar, children }: AppLayoutProps) {
             component={RouterLink}
             to={PATHS.home}
             aria-label="Weather-Aware Truck Routing home"
-            sx={{ display: 'flex', alignItems: 'center', flexGrow: 1, minWidth: 0, mr: 1, color: 'inherit', textDecoration: 'none' }}
+            sx={{ display: 'flex', alignItems: 'center', gap: 1.25, flexGrow: 1, minWidth: 0, mr: 1, color: 'inherit', textDecoration: 'none' }}
           >
-            <LocalShippingIcon sx={{ mr: 1.5 }} />
-            <Typography variant="h6" component="h1" noWrap>
+            <BrandMark />
+            <Typography component="h1" noWrap sx={{ fontWeight: 700, fontSize: '1.05rem' }}>
               Weather-Aware Truck Routing
             </Typography>
           </Box>

@@ -1,6 +1,7 @@
 import { Box, Container, Typography } from '@mui/material';
 
-import { LANDING_COLORS, SECTION_IDS } from '../styles';
+import { BRAND_COLORS } from '../../../theme/brand';
+import { SECTION_IDS } from '../styles';
 import { SectionHeading } from './SectionHeading';
 
 const STEPS = [
@@ -27,7 +28,7 @@ export function HowItWorksSection() {
     <Box
       component="section"
       id={SECTION_IDS.howItWorks}
-      sx={{ py: { xs: 10, md: 14 }, bgcolor: LANDING_COLORS.navy, color: 'common.white' }}
+      sx={{ py: { xs: 10, md: 14 }, bgcolor: BRAND_COLORS.navy, color: 'common.white' }}
     >
       <Container maxWidth="lg">
         <SectionHeading
@@ -59,7 +60,7 @@ export function HowItWorksSection() {
                   fontWeight: 800,
                   fontSize: '1.3rem',
                   color: '#04202d',
-                  bgcolor: LANDING_COLORS.amber,
+                  bgcolor: BRAND_COLORS.amber,
                   boxShadow: '0 0 0 8px rgba(251, 191, 36, 0.15)',
                   mb: 3,
                 }}

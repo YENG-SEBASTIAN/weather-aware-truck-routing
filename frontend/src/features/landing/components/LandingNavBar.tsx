@@ -1,5 +1,4 @@
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
-import LocalShippingIcon from '@mui/icons-material/LocalShipping';
 import {
   AppBar,
   Box,
@@ -12,8 +11,9 @@ import {
 } from '@mui/material';
 import { Link as RouterLink } from 'react-router';
 
+import { BrandMark } from '../../../components/BrandMark';
 import { PATHS } from '../../../paths';
-import { LANDING_COLORS, NAV_HEIGHT, SECTION_IDS, SOLID_BUTTON } from '../styles';
+import { NAV_HEIGHT, SECTION_IDS } from '../styles';
 
 const NAV_LINKS = [
   { label: 'Features', href: `#${SECTION_IDS.features}` },
@@ -51,20 +51,7 @@ export function LandingNavBar() {
               minWidth: 0,
             }}
           >
-            <Box
-              sx={{
-                width: 36,
-                height: 36,
-                borderRadius: 2,
-                display: 'grid',
-                placeItems: 'center',
-                bgcolor: LANDING_COLORS.amber,
-                color: LANDING_COLORS.navyDeep,
-                flexShrink: 0,
-              }}
-            >
-              <LocalShippingIcon fontSize="small" />
-            </Box>
+            <BrandMark />
             <Typography noWrap sx={{ fontWeight: 700, fontSize: '1.05rem' }}>
               Weather-Aware Truck Routing
             </Typography>
@@ -83,12 +70,12 @@ export function LandingNavBar() {
           </Stack>
 
           <Button
+            color="secondary"
             component={RouterLink}
             to={PATHS.planner}
             variant="contained"
             endIcon={<ArrowForwardIcon />}
             sx={{
-              ...SOLID_BUTTON,
               px: 2.5,
               flexShrink: 0,
             }}

@@ -1,14 +1,14 @@
 import GitHubIcon from '@mui/icons-material/GitHub';
-import LocalShippingIcon from '@mui/icons-material/LocalShipping';
 import { Box, Container, Link, Stack, Typography } from '@mui/material';
 
-import { LANDING_COLORS } from '../styles';
+import { BrandMark } from '../../../components/BrandMark';
+import { BRAND_COLORS } from '../../../theme/brand';
 
 const REPOSITORY_URL = 'https://github.com/YENG-SEBASTIAN/weather-aware-truck-routing';
 
 export function LandingFooter() {
   return (
-    <Box component="footer" sx={{ bgcolor: LANDING_COLORS.navyDeep, color: 'rgba(255, 255, 255, 0.72)', py: 5 }}>
+    <Box component="footer" sx={{ bgcolor: BRAND_COLORS.navyDeep, color: 'rgba(255, 255, 255, 0.72)', py: 5 }}>
       <Container maxWidth="lg">
         <Stack
           direction={{ xs: 'column', md: 'row' }}
@@ -16,12 +16,12 @@ export function LandingFooter() {
           sx={{ justifyContent: 'space-between', alignItems: { xs: 'flex-start', md: 'center' } }}
         >
           <Stack direction="row" spacing={1.25} sx={{ alignItems: 'center', color: 'common.white' }}>
-            <LocalShippingIcon fontSize="small" />
+            <BrandMark size={28} />
             <Typography sx={{ fontWeight: 700 }}>Weather-Aware Truck Routing</Typography>
           </Stack>
           <Typography sx={{ fontSize: 14 }}>
             Built with React, Django and Mapbox.{' '}
-            <Link href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" sx={{ color: LANDING_COLORS.cyan }}>
+            <Link href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" sx={{ color: BRAND_COLORS.cyan }}>
               Weather data by Open-Meteo.com
             </Link>
           </Typography>

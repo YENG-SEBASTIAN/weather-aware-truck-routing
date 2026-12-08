@@ -2,8 +2,8 @@ import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import { Box, Button, Container, Typography } from '@mui/material';
 import { Link as RouterLink } from 'react-router';
 
+import { BRAND_COLORS } from '../../../theme/brand';
 import { PATHS } from '../../../paths';
-import { LANDING_COLORS, SOLID_BUTTON } from '../styles';
 
 export function CallToActionSection() {
   return (
@@ -17,7 +17,7 @@ export function CallToActionSection() {
             borderRadius: 6,
             px: { xs: 3, md: 8 },
             py: { xs: 6, md: 8 },
-            bgcolor: LANDING_COLORS.navy,
+            bgcolor: BRAND_COLORS.navy,
             color: 'common.white',
             boxShadow: '0 30px 60px rgba(6, 42, 58, 0.25)',
           }}
@@ -29,13 +29,13 @@ export function CallToActionSection() {
             Open the planner, enter where you are going, and see which route the weather favours.
           </Typography>
           <Button
+            color="secondary"
             component={RouterLink}
             to={PATHS.planner}
             size="large"
             variant="contained"
             endIcon={<ArrowForwardIcon />}
             sx={{
-              ...SOLID_BUTTON,
               px: 4,
               py: 1.5,
               fontSize: '1rem',

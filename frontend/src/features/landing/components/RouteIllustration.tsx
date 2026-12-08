@@ -4,9 +4,10 @@ import StarIcon from '@mui/icons-material/Star';
 import ThunderstormIcon from '@mui/icons-material/Thunderstorm';
 import { Box, Stack, Typography, useMediaQuery } from '@mui/material';
 
+import { BRAND_COLORS } from '../../../theme/brand';
 import { RISK_LEVEL_META } from '../../risk/riskLevels';
 import type { RiskLevel } from '../../../types/api';
-import { GLASS_SURFACE, LANDING_COLORS } from '../styles';
+import { GLASS_SURFACE } from '../styles';
 
 type Point = [number, number];
 type Segment = [Point, Point, Point, Point];
@@ -116,8 +117,8 @@ export function RouteIllustration() {
           />
         ))}
 
-        <path d={RECOMMENDED_PATH} fill="none" stroke={LANDING_COLORS.amber} strokeWidth={12} opacity={0.35} filter="url(#route-glow)" />
-        <path d={RECOMMENDED_PATH} fill="none" stroke={LANDING_COLORS.amber} strokeWidth={6} strokeLinecap="round" />
+        <path d={RECOMMENDED_PATH} fill="none" stroke={BRAND_COLORS.amber} strokeWidth={12} opacity={0.35} filter="url(#route-glow)" />
+        <path d={RECOMMENDED_PATH} fill="none" stroke={BRAND_COLORS.amber} strokeWidth={6} strokeLinecap="round" />
 
         {CHECKPOINTS.map(({ segment, t, level }) => {
           const [cx, cy] = cubicPoint(RECOMMENDED_ROUTE[segment], t);
@@ -134,13 +135,13 @@ export function RouteIllustration() {
           );
         })}
 
-        <circle cx={origin[0]} cy={origin[1]} r={11} fill={LANDING_COLORS.cyan} stroke="#ffffff" strokeWidth={3} />
-        <circle cx={destination[0]} cy={destination[1]} r={11} fill={LANDING_COLORS.amber} stroke="#ffffff" strokeWidth={3} />
+        <circle cx={origin[0]} cy={origin[1]} r={11} fill={BRAND_COLORS.cyan} stroke="#ffffff" strokeWidth={3} />
+        <circle cx={destination[0]} cy={destination[1]} r={11} fill={BRAND_COLORS.amber} stroke="#ffffff" strokeWidth={3} />
 
         {!reduceMotion && (
           <g>
             <rect x={-11} y={-7} width={22} height={14} rx={4} fill="#ffffff" />
-            <rect x={3} y={-5} width={6} height={5} rx={1} fill={LANDING_COLORS.teal} />
+            <rect x={3} y={-5} width={6} height={5} rx={1} fill={BRAND_COLORS.teal} />
             <animateMotion dur="9s" repeatCount="indefinite" rotate="auto" path={RECOMMENDED_PATH} />
           </g>
         )}
@@ -148,7 +149,7 @@ export function RouteIllustration() {
 
       <FloatingCard delay="0s" sx={{ top: '6%', left: '5%' }}>
         <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-          <StarIcon sx={{ color: LANDING_COLORS.amber, fontSize: 18 }} />
+          <StarIcon sx={{ color: BRAND_COLORS.amber, fontSize: 18 }} />
           <Typography sx={{ fontWeight: 700, fontSize: 13 }}>Recommended route</Typography>
         </Stack>
         <Typography sx={{ fontSize: 12, opacity: 0.75 }}>Fewest high-risk miles</Typography>
@@ -157,7 +158,7 @@ export function RouteIllustration() {
       <FloatingCard delay="1.5s" sx={{ bottom: '8%', right: '5%' }}>
         <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
           <ThunderstormIcon sx={{ color: RISK_LEVEL_META.high.color, fontSize: 18 }} />
-          <AcUnitIcon sx={{ color: LANDING_COLORS.cyan, fontSize: 18 }} />
+          <AcUnitIcon sx={{ color: BRAND_COLORS.cyan, fontSize: 18 }} />
           <Typography sx={{ fontWeight: 700, fontSize: 13 }}>Storm on the alternative</Typography>
         </Stack>
         <Typography sx={{ fontSize: 12, opacity: 0.75 }}>Checked at your arrival time</Typography>
