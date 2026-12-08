@@ -3,7 +3,7 @@ import { Box, Button, Container, Typography } from '@mui/material';
 import { Link as RouterLink } from 'react-router';
 
 import { PATHS } from '../../../paths';
-import { ACCENT_GRADIENT, HERO_BACKGROUND, LANDING_COLORS } from '../styles';
+import { LANDING_COLORS, SOLID_BUTTON } from '../styles';
 
 export function CallToActionSection() {
   return (
@@ -17,7 +17,7 @@ export function CallToActionSection() {
             borderRadius: 6,
             px: { xs: 3, md: 8 },
             py: { xs: 6, md: 8 },
-            background: HERO_BACKGROUND,
+            bgcolor: LANDING_COLORS.navy,
             color: 'common.white',
             boxShadow: '0 30px 60px rgba(6, 42, 58, 0.25)',
           }}
@@ -35,12 +35,10 @@ export function CallToActionSection() {
             variant="contained"
             endIcon={<ArrowForwardIcon />}
             sx={{
-              background: ACCENT_GRADIENT,
-              color: LANDING_COLORS.navyDeep,
+              ...SOLID_BUTTON,
               px: 4,
               py: 1.5,
               fontSize: '1rem',
-              '&:hover': { filter: 'brightness(1.06)' },
             }}
           >
             Open the planner

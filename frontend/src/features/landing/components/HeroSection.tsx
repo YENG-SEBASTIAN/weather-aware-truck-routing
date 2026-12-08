@@ -4,14 +4,7 @@ import { Box, Button, Chip, Container, Stack, Typography } from '@mui/material';
 import { Link as RouterLink } from 'react-router';
 
 import { PATHS } from '../../../paths';
-import {
-  ACCENT_GRADIENT,
-  GLASS_SURFACE,
-  HERO_BACKGROUND,
-  LANDING_COLORS,
-  NAV_HEIGHT,
-  SECTION_IDS,
-} from '../styles';
+import { GLASS_SURFACE, LANDING_COLORS, NAV_HEIGHT, SECTION_IDS, SOLID_BUTTON } from '../styles';
 import { RouteIllustration } from './RouteIllustration';
 
 const HIGHLIGHTS = [
@@ -25,7 +18,7 @@ export function HeroSection() {
     <Box
       component="section"
       sx={{
-        background: HERO_BACKGROUND,
+        bgcolor: LANDING_COLORS.navy,
         color: 'common.white',
         pt: `${NAV_HEIGHT + 56}px`,
         pb: { xs: 8, md: 12 },
@@ -56,15 +49,7 @@ export function HeroSection() {
               }}
             >
               Choose the{' '}
-              <Box
-                component="span"
-                sx={{
-                  background: ACCENT_GRADIENT,
-                  backgroundClip: 'text',
-                  WebkitBackgroundClip: 'text',
-                  color: 'transparent',
-                }}
-              >
+              <Box component="span" sx={{ color: LANDING_COLORS.amber }}>
                 safest road
               </Box>
               , not just the fastest one.
@@ -90,13 +75,10 @@ export function HeroSection() {
                 variant="contained"
                 endIcon={<ArrowForwardIcon />}
                 sx={{
-                  background: ACCENT_GRADIENT,
-                  color: LANDING_COLORS.navyDeep,
+                  ...SOLID_BUTTON,
                   px: 3.5,
                   py: 1.5,
                   fontSize: '1rem',
-                  boxShadow: '0 10px 30px rgba(249, 115, 22, 0.35)',
-                  '&:hover': { filter: 'brightness(1.06)' },
                 }}
               >
                 Plan a trip

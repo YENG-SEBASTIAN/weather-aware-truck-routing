@@ -99,10 +99,6 @@ export function RouteIllustration() {
         sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}
       >
         <defs>
-          <linearGradient id="recommended-route" x1="0" y1="1" x2="1" y2="0">
-            <stop offset="0%" stopColor={LANDING_COLORS.cyan} />
-            <stop offset="100%" stopColor={LANDING_COLORS.amber} />
-          </linearGradient>
           <filter id="route-glow" x="-20%" y="-20%" width="140%" height="140%">
             <feGaussianBlur stdDeviation="6" />
           </filter>
@@ -120,8 +116,8 @@ export function RouteIllustration() {
           />
         ))}
 
-        <path d={RECOMMENDED_PATH} fill="none" stroke="url(#recommended-route)" strokeWidth={12} opacity={0.35} filter="url(#route-glow)" />
-        <path d={RECOMMENDED_PATH} fill="none" stroke="url(#recommended-route)" strokeWidth={6} strokeLinecap="round" />
+        <path d={RECOMMENDED_PATH} fill="none" stroke={LANDING_COLORS.amber} strokeWidth={12} opacity={0.35} filter="url(#route-glow)" />
+        <path d={RECOMMENDED_PATH} fill="none" stroke={LANDING_COLORS.amber} strokeWidth={6} strokeLinecap="round" />
 
         {CHECKPOINTS.map(({ segment, t, level }) => {
           const [cx, cy] = cubicPoint(RECOMMENDED_ROUTE[segment], t);

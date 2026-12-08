@@ -12,7 +12,7 @@ interface Feature {
   icon: ReactNode;
   title: string;
   description: string;
-  gradient: string;
+  color: string;
 }
 
 const FEATURES: Feature[] = [
@@ -21,28 +21,28 @@ const FEATURES: Feature[] = [
     title: 'Three routes, side by side',
     description:
       'Up to three alternative routes between your origin and destination, compared on distance, drive time and weather exposure.',
-    gradient: 'linear-gradient(135deg, #0e7490, #22d3ee)',
+    color: '#0e7490',
   },
   {
     icon: <ScheduleIcon />,
     title: 'Weather at arrival time',
     description:
       'Checkpoints every 10, 25 or 50 miles. Each one is checked against the forecast for the hour your truck actually gets there, not the hour you leave.',
-    gradient: 'linear-gradient(135deg, #f97316, #fbbf24)',
+    color: '#ea580c',
   },
   {
     icon: <ScaleIcon />,
     title: 'Load-aware risk',
     description:
       'Heavy trailers are more exposed to strong crosswinds, so wind risk is raised when the load you are hauling crosses set weights.',
-    gradient: 'linear-gradient(135deg, #7c3aed, #c084fc)',
+    color: '#7c3aed',
   },
   {
     icon: <ThermostatIcon />,
     title: '48-hour forecast heatmap',
     description:
       'Scrub through the next 48 hours on the map to see how conditions along each route shift before you commit to a departure time.',
-    gradient: 'linear-gradient(135deg, #be123c, #fb7185)',
+    color: '#be123c',
   },
 ];
 
@@ -83,7 +83,7 @@ export function FeaturesSection() {
                   display: 'grid',
                   placeItems: 'center',
                   color: 'common.white',
-                  background: feature.gradient,
+                  bgcolor: feature.color,
                   mb: 2.5,
                 }}
               >

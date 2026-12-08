@@ -1,6 +1,6 @@
 import { Box, Typography } from '@mui/material';
 
-import { ACCENT_GRADIENT } from '../styles';
+import { LANDING_COLORS } from '../styles';
 
 interface SectionHeadingProps {
   eyebrow: string;
@@ -17,10 +17,7 @@ export function SectionHeading({ eyebrow, title, subtitle, light = false }: Sect
         sx={{
           fontWeight: 700,
           letterSpacing: 2,
-          background: ACCENT_GRADIENT,
-          backgroundClip: 'text',
-          WebkitBackgroundClip: 'text',
-          color: 'transparent',
+          color: LANDING_COLORS.orange,
         }}
       >
         {eyebrow}

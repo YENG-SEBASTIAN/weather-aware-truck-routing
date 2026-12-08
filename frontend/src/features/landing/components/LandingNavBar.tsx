@@ -13,7 +13,7 @@ import {
 import { Link as RouterLink } from 'react-router';
 
 import { PATHS } from '../../../paths';
-import { ACCENT_GRADIENT, LANDING_COLORS, NAV_HEIGHT, SECTION_IDS } from '../styles';
+import { LANDING_COLORS, NAV_HEIGHT, SECTION_IDS, SOLID_BUTTON } from '../styles';
 
 const NAV_LINKS = [
   { label: 'Features', href: `#${SECTION_IDS.features}` },
@@ -58,7 +58,7 @@ export function LandingNavBar() {
                 borderRadius: 2,
                 display: 'grid',
                 placeItems: 'center',
-                background: ACCENT_GRADIENT,
+                bgcolor: LANDING_COLORS.amber,
                 color: LANDING_COLORS.navyDeep,
                 flexShrink: 0,
               }}
@@ -88,11 +88,9 @@ export function LandingNavBar() {
             variant="contained"
             endIcon={<ArrowForwardIcon />}
             sx={{
-              background: ACCENT_GRADIENT,
-              color: LANDING_COLORS.navyDeep,
+              ...SOLID_BUTTON,
               px: 2.5,
               flexShrink: 0,
-              '&:hover': { filter: 'brightness(1.06)' },
             }}
           >
             Open planner
