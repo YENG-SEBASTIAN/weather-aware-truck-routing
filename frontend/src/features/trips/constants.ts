@@ -1,6 +1,5 @@
 import type { CheckpointIntervalMiles } from '../../types/api';
 
-// Mirrors backend/apps/trips/constants.py; the backend stays authoritative.
 export const CHECKPOINT_INTERVAL_OPTIONS: readonly CheckpointIntervalMiles[] = [10, 25, 50];
 export const DEFAULT_CHECKPOINT_INTERVAL: CheckpointIntervalMiles = 25;
 export const MAX_LOAD_LB = 100_000;

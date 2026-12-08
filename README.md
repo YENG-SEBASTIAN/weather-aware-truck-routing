@@ -238,6 +238,7 @@ The platform route hasn't been tested yet; the Compose route above has.
 - **Mapbox has no truck profile.** Load weight changes risk scoring, not the roads chosen. Because the routing client returns plain route objects, a truck-aware provider (HERE, TomTom) would only need a new client.
 - **No Travel ranks first.** The brief doesn't place it, and a route with No Travel miles should never be recommended over one without.
 - **Forecast hour per ETA.** Wind uses the nearest forecast hour, since it's an instantaneous value. Rain and snow use the hour containing the ETA, since Open-Meteo reports them as hourly totals.
+- **All times are UTC**, both the departure input and every displayed time, matching the backend. Everyone sees the same values whatever their time zone.
 - **Imperial units straight from Open-Meteo** (mph, inches), so the risk rules need no unit conversion.
 - **501 rather than fake data** while the pipeline is unfinished.
 - **One settings file** driven by environment variables, instead of per-environment settings modules.

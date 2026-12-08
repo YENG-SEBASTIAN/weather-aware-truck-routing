@@ -12,21 +12,26 @@ export function formatDuration(totalSeconds: number): string {
   return hours > 0 ? `${hours}h ${minutes.toString().padStart(2, '0')}m` : `${minutes}m`;
 }
 
+// All times in the UI are UTC so every viewer sees the same values.
+const UTC_DATE_TIME = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'UTC',
+  weekday: 'short',
+  month: 'short',
+  day: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
 export function formatDateTime(value: Date | string): string {
   const date = typeof value === 'string' ? new Date(value) : value;
-  return date.toLocaleString(undefined, {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  return `${UTC_DATE_TIME.format(date)} UTC`;
 }
 
-export function toDateTimeLocalValue(date: Date): string {
-  const pad = (n: number) => n.toString().padStart(2, '0');
-  return (
-    `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}` +
-    `T${pad(date.getHours())}:${pad(date.getMinutes())}`
-  );
+export function toUtcInputValue(date: Date): string {
+  return date.toISOString().slice(0, 16);
+}
+
+export function parseUtcInputValue(value: string): number {
+  return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value) ? Date.parse(`${value}:00Z`) : Number.NaN;
 }

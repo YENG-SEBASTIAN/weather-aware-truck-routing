@@ -32,7 +32,6 @@ interface TripFormProps {
 }
 
 const LOAD_STEP_LB = 500;
-const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 export function TripForm({ onSubmit, isSubmitting }: TripFormProps) {
   const {
@@ -98,11 +97,11 @@ export function TripForm({ onSubmit, isSubmitting }: TripFormProps) {
         />
 
         <TextField
-          label="Departure"
+          label="Departure (UTC)"
           type="datetime-local"
           {...field('departureAt')}
           error={Boolean(errors.departureAt)}
-          helperText={errors.departureAt?.message ?? `Local time (${timeZone})`}
+          helperText={errors.departureAt?.message ?? 'All times are in UTC'}
           slotProps={{ inputLabel: { shrink: true } }}
         />
 
