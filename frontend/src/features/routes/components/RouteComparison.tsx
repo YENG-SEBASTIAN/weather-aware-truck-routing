@@ -3,6 +3,7 @@ import { Alert, AlertTitle, Skeleton, Stack, Typography } from '@mui/material';
 
 import { EmptyState } from '../../../components/EmptyState';
 import type { TripPlanState } from '../../trips/hooks/useTripPlan';
+import { routeColor } from '../routeColors';
 import { RouteSummaryCard } from './RouteSummaryCard';
 
 interface RouteComparisonProps {
@@ -64,6 +65,7 @@ export function RouteComparison({ state, selectedRouteId, onSelectRoute }: Route
               key={route.id}
               route={route}
               label={ROUTE_LABELS[index] ?? `Route ${index + 1}`}
+              color={routeColor(index)}
               isRecommended={route.id === state.data.recommended_route_id}
               isSelected={route.id === selectedRouteId}
               onSelect={onSelectRoute}

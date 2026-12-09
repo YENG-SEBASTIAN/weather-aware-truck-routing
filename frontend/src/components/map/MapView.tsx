@@ -1,13 +1,17 @@
 import MapIcon from '@mui/icons-material/Map';
 import { Alert, Box } from '@mui/material';
 import type { FeatureCollection, LineString, Point } from 'geojson';
-import mapboxgl, { type GeoJSONSource, type Map as MapboxMap } from 'mapbox-gl';
+import mapboxgl, {
+  type GeoJSONSource,
+  type LineLayerSpecification,
+  type Map as MapboxMap,
+} from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
 import { useEffect, useRef, useState } from 'react';
 
 import { RISK_LEVEL_META } from '../../features/risk/riskLevels';
+import { routeColor } from '../../features/routes/routeColors';
 import { EMPTY_HEATMAP_FRAME, type HeatmapFrame } from '../../features/weather/heatmap';
-import { theme } from '../../theme';
 import type { RouteOption } from '../../types/api';
 import { env } from '../../utils/env';
 import { formatDateTime } from '../../utils/format';
@@ -31,9 +35,10 @@ const SOURCE_IDS = {
   routes: 'routes',
   checkpoints: 'checkpoints',
 } as const;
+const ROUTE_CASING_LAYER_ID = 'routes-casing';
 const CHECKPOINT_LAYER_ID = 'checkpoints';
 
-type RouteFeatures = FeatureCollection<LineString, { id: string; selected: boolean }>;
+type RouteFeatures = FeatureCollection<LineString, { id: string; color: string; selected: boolean }>;
 type CheckpointFeatures = FeatureCollection<
   Point,
   { color: string; label: string; mile: number; eta: string }
@@ -42,10 +47,10 @@ type CheckpointFeatures = FeatureCollection<
 function toRouteFeatures(routes: RouteOption[], selectedRouteId: string | null): RouteFeatures {
   return {
     type: 'FeatureCollection',
-    features: routes.map((route) => ({
+    features: routes.map((route, index) => ({
       type: 'Feature',
       geometry: { type: 'LineString', coordinates: route.geometry },
-      properties: { id: route.id, selected: route.id === selectedRouteId },
+      properties: { id: route.id, color: routeColor(index), selected: route.id === selectedRouteId },
     })),
   };
 }
@@ -99,19 +104,31 @@ function addSourcesAndLayers(map: MapboxMap) {
   });
 
   map.addSource(SOURCE_IDS.routes, { type: 'geojson', data: toRouteFeatures([], null) });
+  const routeLayout: LineLayerSpecification['layout'] = {
+    'line-join': 'round',
+    'line-cap': 'round',
+    'line-sort-key': ['case', ['get', 'selected'], 1, 0],
+  };
+  map.addLayer({
+    id: ROUTE_CASING_LAYER_ID,
+    type: 'line',
+    source: SOURCE_IDS.routes,
+    layout: routeLayout,
+    paint: {
+      'line-color': '#ffffff',
+      'line-width': ['case', ['get', 'selected'], 11, 8],
+      'line-opacity': ['case', ['get', 'selected'], 1, 0.85],
+    },
+  });
   map.addLayer({
     id: SOURCE_IDS.routes,
     type: 'line',
     source: SOURCE_IDS.routes,
-    layout: {
-      'line-join': 'round',
-      'line-cap': 'round',
-      'line-sort-key': ['case', ['get', 'selected'], 1, 0],
-    },
+    layout: routeLayout,
     paint: {
-      'line-color': ['case', ['get', 'selected'], theme.palette.primary.main, '#90a4ae'],
-      'line-width': ['case', ['get', 'selected'], 6, 3.5],
-      'line-opacity': ['case', ['get', 'selected'], 1, 0.75],
+      'line-color': ['get', 'color'],
+      'line-width': ['case', ['get', 'selected'], 7, 5],
+      'line-opacity': ['case', ['get', 'selected'], 1, 0.9],
     },
   });
 

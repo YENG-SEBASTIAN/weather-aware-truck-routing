@@ -8,6 +8,7 @@ import { RISK_LEVEL_META } from '../../risk/riskLevels';
 interface RouteSummaryCardProps {
   route: RouteOption;
   label: string;
+  color: string;
   isRecommended: boolean;
   isSelected: boolean;
   onSelect: (routeId: string) => void;
@@ -29,6 +30,7 @@ function Stat({ label, value, color }: { label: string; value: string; color?: s
 export function RouteSummaryCard({
   route,
   label,
+  color,
   isRecommended,
   isSelected,
   onSelect,
@@ -38,7 +40,7 @@ export function RouteSummaryCard({
   return (
     <Card
       sx={{
-        borderColor: isSelected ? 'primary.main' : undefined,
+        borderColor: isSelected ? color : undefined,
         borderWidth: isSelected ? 2 : 1,
       }}
     >
@@ -48,9 +50,15 @@ export function RouteSummaryCard({
             direction="row"
             sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 1.5 }}
           >
-            <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
-              {label}
-            </Typography>
+            <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+              <Box
+                aria-hidden
+                sx={{ width: 22, height: 6, borderRadius: 3, bgcolor: color, flexShrink: 0 }}
+              />
+              <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
+                {label}
+              </Typography>
+            </Stack>
             {isRecommended && (
               <Chip icon={<StarIcon />} label="Recommended" color="secondary" size="small" />
             )}
