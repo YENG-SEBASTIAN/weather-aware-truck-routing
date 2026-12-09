@@ -12,16 +12,6 @@ EXPOSE 8000
 ENTRYPOINT ["sh", "/app/entrypoint.sh"]
 
 
-FROM base AS development
-
-COPY requirements/ requirements/
-RUN pip install -r requirements/development.txt
-COPY --chown=app:app . .
-USER app
-
-CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]
-
-
 FROM base AS production
 
 COPY requirements/ requirements/

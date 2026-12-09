@@ -5,13 +5,6 @@ COPY package.json package-lock.json ./
 RUN npm ci --no-fund --no-audit
 
 
-FROM deps AS development
-
-COPY . .
-EXPOSE 5173
-CMD ["npm", "run", "dev"]
-
-
 FROM deps AS build
 
 # Vite inlines VITE_* values at build time.

@@ -6,15 +6,12 @@ from apps.risk.rules import RiskLevel, classify_wind, classify_wind_with_load
 @pytest.mark.parametrize(
     ("wind_mph", "load_lb", "expected"),
     [
-        # ≥55 mph -> No Travel for any load
         (55.0, 0, RiskLevel.NO_TRAVEL),
         (70.0, 10_000, RiskLevel.NO_TRAVEL),
-        # 45–54 mph + >30,000 lb -> No Travel
         (45.0, 30_000, RiskLevel.SEVERE),  # exactly 30,000 is not "> 30,000"
         (45.0, 30_001, RiskLevel.NO_TRAVEL),
         (54.9, 45_000, RiskLevel.NO_TRAVEL),
         (50.0, 20_000, RiskLevel.SEVERE),
-        # 35–44 mph + >40,000 lb -> Severe
         (35.0, 40_000, RiskLevel.HIGH),  # exactly 40,000 is not "> 40,000"
         (35.0, 40_001, RiskLevel.SEVERE),
         (44.9, 45_000, RiskLevel.SEVERE),
