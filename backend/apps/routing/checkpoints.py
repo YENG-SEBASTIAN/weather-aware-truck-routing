@@ -1,11 +1,8 @@
-# Checkpoints at mile 0, every N miles and at the destination.
-# ETA = departure + cumulative per-segment durations, so slow stretches delay later checkpoints.
 from datetime import UTC, datetime, timedelta
 
 from .geometry import RouteProfile
 from .types import Checkpoint, RouteOption
 
-# A regular checkpoint this close to the destination is dropped; the destination replaces it.
 MIN_FINAL_GAP_MILES = 0.1
 
 
@@ -23,7 +20,6 @@ def checkpoint_miles(total_miles: float, interval_miles: float) -> list[float]:
 
 
 def covered_miles(miles: list[float]) -> list[float]:
-    # Each checkpoint covers half the gap to each neighbour, so the total equals the route length.
     last = len(miles) - 1
     return [
         ((mile - miles[i - 1]) / 2 if i > 0 else 0.0)

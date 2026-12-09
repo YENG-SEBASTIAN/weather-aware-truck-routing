@@ -1,4 +1,3 @@
-# Mapbox Geocoding v6 and Directions v5. Mapbox has no truck profile (decision D8).
 import logging
 from dataclasses import replace
 from typing import Any
@@ -26,7 +25,7 @@ logger = logging.getLogger(__name__)
 
 GEOCODING_PATH = "/search/geocode/v6/forward"
 DIRECTIONS_PATH = "/directions/v5/mapbox/driving/"
-# Worldwide. No `language`: forcing one breaks matching ("München" → Münchenstein).
+# No `language`: forcing one breaks matching ("München" → Münchenstein).
 GEOCODING_PARAMS = {"limit": 1}
 DIRECTIONS_PARAMS = {
     "geometries": "geojson",
@@ -35,15 +34,13 @@ DIRECTIONS_PARAMS = {
     "steps": "false",
 }
 NO_ROUTE_CODES = {"NoRoute", "NoSegment", "InvalidInput"}
-TOO_LONG_MESSAGE = "maximum distance"  # Mapbox caps driving routes at ~10,000 km
+TOO_LONG_MESSAGE = "maximum distance"
 
 MAX_ROUTES = 3
-# Fallback when Mapbox returns fewer than 3 routes (decision D9).
-# Via-point offsets, as a share of the straight-line origin→destination distance, tried in order.
 VIA_OFFSET_RATIOS = (0.15, 0.08)
-MAX_OVERLAP_RATIO = 0.9  # drop candidates sharing more of their length with an existing route
-MAX_DETOUR_RATIO = 1.5  # drop candidates longer or slower than this multiple of the primary
-MAX_BACKTRACK_RATIO = 0.05  # drop candidates that drive out to the via-point and back
+MAX_OVERLAP_RATIO = 0.9
+MAX_DETOUR_RATIO = 1.5
+MAX_BACKTRACK_RATIO = 0.05
 
 
 class MapboxClient:
@@ -155,7 +152,7 @@ class MapboxClient:
         return routes
 
     def _get(self, path: str, params: dict[str, Any]) -> tuple[int, Any]:
-        # Never put exception text in messages or logs: request URLs carry the access token.
+        # Exception text is never surfaced: request URLs carry the access token.
         try:
             response = self._session.get(
                 self._base_url + path,

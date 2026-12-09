@@ -30,7 +30,7 @@ class TestHaversine:
 
 class TestOffsetPerpendicular:
     origin = Coordinate(lat=0, lon=0)
-    destination = Coordinate(lat=0, lon=2)  # due east
+    destination = Coordinate(lat=0, lon=2)
     midpoint = Coordinate(lat=0, lon=1)
 
     @pytest.mark.parametrize("side, expected_lat", [(1, 0.3), (-1, -0.3)])
@@ -57,7 +57,6 @@ class TestOffsetPerpendicular:
         assert via.lat == pytest.approx(-34)
 
     def test_across_the_180_meridian(self) -> None:
-        # Heading east from 179°E to 179°W; left is still north, longitude stays near 180.
         via = offset_perpendicular(
             Coordinate(lat=0, lon=180),
             Coordinate(lat=0, lon=179),
@@ -129,7 +128,6 @@ class TestBacktrackFraction:
         assert backtrack_fraction(spur) == pytest.approx(0.25 / 2.5, abs=0.02)
 
     def test_short_loops_such_as_interchange_ramps_are_ignored(self) -> None:
-        # A ~1 km loop, shorter than the 5 km minimum.
         ramp = route_option(polyline((0, 0), (1, 0), (1, 0.005), (0.995, 0.005), (1, 0), (2, 0)))
 
         assert backtrack_fraction(ramp) == 0

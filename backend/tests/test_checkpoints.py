@@ -13,7 +13,6 @@ MINUTE = 60
 def straight_route(
     seconds_per_mile: list[float], miles_per_segment: float = 1.0, route_id: str = "r1"
 ) -> RouteOption:
-    """A west-to-east route along the equator; one segment per entry, 0.01° of longitude each."""
     count = len(seconds_per_mile)
     distances = [miles_per_segment * METERS_PER_MILE] * count
     durations = [pace * miles_per_segment for pace in seconds_per_mile]
@@ -46,7 +45,7 @@ class TestPlacement:
         assert all(cp.coordinate.lat == 0 for cp in checkpoints)
 
     def test_point_inside_a_long_segment(self) -> None:
-        route = straight_route([60.0], miles_per_segment=50)  # one 50-mile segment
+        route = straight_route([60.0], miles_per_segment=50)
 
         midpoint = generate_checkpoints(route, 25, DEPARTURE)[1]
 
@@ -138,7 +137,6 @@ class TestProviderTotals:
         route = RouteOption(
             route_id=route.route_id,
             geometry=route.geometry,
-            # The provider reports 100 mi, but the annotations add up to 99 mi.
             distance_meters=100 * METERS_PER_MILE,
             duration_seconds=100 * MINUTE,
             segment_distances_meters=route.segment_distances_meters,

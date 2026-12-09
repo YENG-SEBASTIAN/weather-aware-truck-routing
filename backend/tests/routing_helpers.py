@@ -1,5 +1,3 @@
-"""Builders for synthetic routes and Mapbox-shaped responses (Directions v5, Geocoding v6)."""
-
 from typing import Any
 
 from apps.common.units import METERS_PER_MILE
@@ -7,11 +5,10 @@ from apps.routing.geometry import haversine_meters
 from apps.routing.types import Coordinate, RouteOption
 
 Point = tuple[float, float]  # (lon, lat)
-STEP_DEGREES = 0.005  # denser than the 0.01° overlap cells, like real Mapbox geometry
+STEP_DEGREES = 0.005
 
 
 def polyline(*corners: Point) -> list[Point]:
-    """Straight runs between corners, with a vertex every STEP_DEGREES."""
     points: list[Point] = [corners[0]]
     for (lon_a, lat_a), (lon_b, lat_b) in zip(corners, corners[1:], strict=False):
         steps = max(1, round(max(abs(lon_b - lon_a), abs(lat_b - lat_a)) / STEP_DEGREES))
@@ -38,7 +35,6 @@ def route_option(points: list[Point], seconds_per_mile: float = 60.0) -> RouteOp
 def mapbox_route(
     points: list[Point], seconds_per_mile: float = 60.0, split_at: int | None = None
 ) -> dict[str, Any]:
-    """A Directions route. split_at makes two legs that share the vertex at that index."""
     route = route_option(points, seconds_per_mile)
     bounds = [0, split_at, len(points) - 1] if split_at else [0, len(points) - 1]
     legs = [

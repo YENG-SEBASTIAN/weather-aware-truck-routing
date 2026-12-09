@@ -8,7 +8,6 @@ from apps.common.units import METERS_PER_MILE
 from .types import Coordinate, RouteOption
 
 EARTH_RADIUS_METERS = 6_371_008.8
-# ~1 km cells; with the 3x3 neighbourhood check, routes within ~1-2 km count as shared road.
 OVERLAP_CELL_DEGREES = 0.01
 
 
@@ -23,7 +22,6 @@ def wrap_longitude(lon: float) -> float:
 
 
 def longitude_delta(from_lon: float, to_lon: float) -> float:
-    """Shortest signed difference, so a step across the 180° meridian stays small."""
     return wrap_longitude(to_lon - from_lon)
 
 
@@ -32,14 +30,11 @@ def _cumulative(values: list[float], expected_total: float) -> list[float]:
         raise ValueError("Segment values must be non-negative")
     running = [0.0, *accumulate(values)]
     measured = running[-1]
-    # Scale so the last value matches the route total reported by the provider.
     scale = expected_total / measured if measured > 0 and expected_total > 0 else 1.0
     return [value * scale for value in running]
 
 
 class RouteProfile:
-    """Cumulative distance and time along a route, for locating a point by mile."""
-
     def __init__(self, route: RouteOption) -> None:
         segment_count = len(route.geometry) - 1
         if segment_count < 1:
@@ -107,9 +102,8 @@ def offset_perpendicular(
     distance_meters: float,
     side: int,
 ) -> Coordinate:
-    """Move `point` sideways from the origin→destination direction. side: +1 left, -1 right."""
+    """side: +1 moves left of the origin→destination direction, -1 right."""
     meters_per_degree = math.radians(EARTH_RADIUS_METERS)
-    # Local equirectangular projection around `point`; accurate enough for a via-point.
     lon_scale = math.cos(math.radians(point.lat))
     dx = longitude_delta(origin.lon, destination.lon) * lon_scale
     dy = destination.lat - origin.lat
@@ -128,7 +122,6 @@ def _cell(lon: float, lat: float) -> tuple[int, int]:
 
 
 def overlap_fraction(candidate: RouteOption, other: RouteOption) -> float:
-    """Share of the candidate's length (0-1) that runs along the other route."""
     other_cells = {_cell(lon, lat) for lon, lat in other.geometry}
     total = sum(candidate.segment_distances_meters)
     if total <= 0:
@@ -145,11 +138,6 @@ def overlap_fraction(candidate: RouteOption, other: RouteOption) -> float:
 
 
 def backtrack_fraction(route: RouteOption, min_loop_meters: float = 5_000) -> float:
-    """Share of the route's length (0-1) that returns to ground it already covered.
-
-    High values mean an out-and-back spur, e.g. a detour to an off-road via-point and back.
-    Returns closer than `min_loop_meters` (interchange ramps) are ignored.
-    """
     total = sum(route.segment_distances_meters)
     if total <= 0:
         return 0.0

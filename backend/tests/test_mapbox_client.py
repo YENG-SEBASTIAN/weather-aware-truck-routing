@@ -25,13 +25,12 @@ TOKEN = "pk.test-secret-token"
 ORIGIN = Coordinate(lat=0, lon=0)
 DESTINATION = Coordinate(lat=0, lon=2)
 
-# Synthetic corridors between ORIGIN and DESTINATION (lon, lat).
 DIRECT = polyline((0, 0), (2, 0))
 NORTH = polyline((0, 0), (1, 0.3), (2, 0))
 SOUTH = polyline((0, 0), (1, -0.3), (2, 0))
 FAR_NORTH = polyline((0, 0), (1, 0.15), (2, 0))
 FAR_SOUTH = polyline((0, 0), (1, -0.15), (2, 0))
-HUGE_DETOUR = polyline((0, 0), (1, 1.5), (2, 0))  # ~1.8x the direct distance
+HUGE_DETOUR = polyline((0, 0), (1, 1.5), (2, 0))
 OUT_AND_BACK = polyline((0, 0), (1, 0), (1, 0.25), (1, 0), (2, 0))
 
 
@@ -85,7 +84,6 @@ def directions(
     primary: list[FakeResponse | Exception] | FakeResponse,
     via: list[FakeResponse | Exception] | None = None,
 ) -> Handler:
-    """Answer 2-waypoint requests with `primary` and 3-waypoint requests from `via` in order."""
     via_queue = list(via or [])
 
     def handler(call: Call) -> FakeResponse | Exception:
@@ -127,7 +125,6 @@ class TestGeocode:
 
         client.geocode("Dallas, TX")
 
-        # No country filter, and no language: forcing one breaks matching of local names.
         assert session.calls[0].params == {"q": "Dallas, TX", "limit": 1, "access_token": TOKEN}
 
     def test_label_falls_back_to_the_name(self) -> None:
@@ -173,7 +170,7 @@ class TestHttpFailures:
         [
             FakeResponse(429, {"message": "Too Many Requests"}),
             FakeResponse(500, {"message": "error"}),
-            FakeResponse(200, None),  # not JSON
+            FakeResponse(200, None),
             FakeResponse(422, {"message": "Query too long"}),
         ],
     )
@@ -298,7 +295,6 @@ class TestViaPointFallback:
         assert [r.route_id for r in routes] == ["r1", "r2", "r3"]
         assert [r.geometry for r in routes] == [DIRECT, NORTH, SOUTH]
         first_via, second_via = (call.waypoints[1] for call in session.calls[1:])
-        # Midpoint of the primary route, offset 15% of the 2° straight line to each side.
         assert first_via == pytest.approx((1.0, 0.3), abs=1e-3)
         assert second_via == pytest.approx((1.0, -0.3), abs=1e-3)
         assert all(call.params["alternatives"] == "false" for call in session.calls[1:])
@@ -330,7 +326,7 @@ class TestViaPointFallback:
 
         assert [r.geometry for r in routes] == [DIRECT, FAR_NORTH, FAR_SOUTH]
         third_via = session.calls[3].waypoints[1]
-        assert third_via == pytest.approx((1.0, 0.16), abs=1e-3)  # 8% of the straight line
+        assert third_via == pytest.approx((1.0, 0.16), abs=1e-3)
 
     @pytest.mark.parametrize(
         "rejected",
@@ -349,7 +345,7 @@ class TestViaPointFallback:
         routes = client.get_route_options(ORIGIN, DESTINATION)
 
         assert [r.route_id for r in routes] == ["r1"]
-        assert len(session.calls) == 5  # primary + 2 offsets x 2 sides
+        assert len(session.calls) == 5
 
     def test_candidate_matching_another_alternative_is_dropped(self) -> None:
         client, _ = make_client(
