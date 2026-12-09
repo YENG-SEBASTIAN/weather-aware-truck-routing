@@ -4,7 +4,7 @@ A full-stack web app that helps truck drivers choose the **safest route** by com
 
 The driver enters an origin, a destination, a departure time, the load weight and a checkpoint interval (10 / 25 / 50 miles). The app fetches up to three alternative routes and estimates when the truck reaches each checkpoint. It checks the forecast **for that moment**, scores the risk with the assessment's weather and load rules, and recommends a route. Everything is shown on an interactive map with a 0–48 hour forecast slider.
 
-> **Status:** the platform, the risk engine, routing with checkpoints, forecasts at each checkpoint's ETA and the UI shell are complete and tested. The planning pipeline that connects them is next. See [Project status](#project-status).
+> **Status:** trip planning works end to end: routes, checkpoints, forecasts at each ETA, risk scoring and the recommendation, saved and shown in the planner. Map styling and the corridor heatmap are next. See [Project status](#project-status).
 
 ---
 
@@ -33,7 +33,7 @@ This starts the **production stack**: gunicorn, nginx, PostgreSQL and Redis. Whe
 
 **What you should see:** a landing page that explains the app, with a nav bar linking to the planner. The planner shows a green **API online** badge (the browser reaching the API), the trip form, the route comparison panel, the risk legend and the forecast slider.
 - **Map:** add a Mapbox token (see [Configuration](#configuration)) to display it.
-- **Find Routes:** validates your input, then shows "Not available yet". The API returns `501` until route planning ships, rather than inventing results.
+- **Find Routes:** plans the trip (about 1–4 s) and shows up to three route cards with the recommendation, while the map draws the recommended route and its checkpoints coloured by risk.
 
 ```bash
 docker compose down      # stop (data is kept)
@@ -60,7 +60,7 @@ The source folders are bind-mounted into the containers, so edits apply immediat
 Run these while the dev stack is up:
 
 ```bash
-docker compose -f docker-compose.dev.yml exec backend pytest            # 285 tests
+docker compose -f docker-compose.dev.yml exec backend pytest            # 324 tests
 docker compose -f docker-compose.dev.yml exec backend ruff check .
 docker compose -f docker-compose.dev.yml exec frontend npm run typecheck
 docker compose -f docker-compose.dev.yml exec frontend npm run lint
@@ -101,7 +101,7 @@ The backend tests cover every risk threshold boundary, the load rules (including
                             5. Forecast at each checkpoint's ETA (Open-Meteo)  ✅ done
                             6. Classify risk per checkpoint (+ load rules)     ✅ done
                             7. Route metrics + ranking → recommendation        ✅ done
-                            8. Save the plan, return routes to the map         ⏳
+                            8. Save the plan, return routes to the map         ✅ done
 ```
 
 **Accurate ETAs:** each checkpoint's arrival time comes from the routing provider's **per-segment durations**, not distance divided by average speed. Slow stretches such as cities and mountains push later checkpoints later, and the forecast is looked up for that exact time.
@@ -154,7 +154,8 @@ React + MUI (nginx in production)              Django REST API /api/v1/ (gunicor
 | Method | Path | Status |
 |---|---|---|
 | `GET` | `/api/v1/health/` | ✅ `200 {"status":"ok","database":"ok"}`, or `503` when the database is down |
-| `POST` | `/api/v1/trips/plans/` | ✅ validation; ⏳ the planning pipeline (returns `501` until it's built) |
+| `POST` | `/api/v1/trips/plans/` | ✅ `201` with the full plan (routes, checkpoints, weather, risk, recommendation, warnings), saved |
+| `GET` | `/api/v1/trips/plans/{id}/` | ✅ a saved plan, or `404` |
 
 ```bash
 DEPARTURE=$(python3 -c "import datetime as d; print((d.datetime.now(d.timezone.utc) + d.timedelta(hours=2)).isoformat())")
@@ -162,6 +163,10 @@ curl -X POST http://localhost:8000/api/v1/trips/plans/ \
   -H "Content-Type: application/json" \
   -d "{\"origin\":\"Dallas, TX\",\"destination\":\"Denver, CO\",\"departure_at\":\"$DEPARTURE\",\"load_lb\":42000,\"interval_miles\":25}"
 ```
+
+The response has the matched places (`origin.label`, `destination.label`), `recommended_route_id`, a plain-language `recommendation_reason`, `warnings`, and per route: a simplified `geometry`, distance, duration, arrival time, miles per risk level and every checkpoint with its ETA, weather, `risk_level` and the factors that caused it. Checkpoints past the 16-day forecast range have `weather: null` and `risk_level: null`. The full contract is [`frontend/src/types/api.ts`](frontend/src/types/api.ts).
+
+Errors: `400 validation_error`, `400 location_not_found`, `400 route_not_found` (the message names what each place matched), `502 external_service_error` (Mapbox or Open-Meteo failed), `503 service_not_configured` (no Mapbox token).
 
 Validation rules: non-empty and different locations; departure no more than 15 minutes in the past and within 16 days (the forecast range); load 0–100,000 lb; interval 10, 25 or 50. An invalid request returns:
 
@@ -232,8 +237,8 @@ The platform route hasn't been tested yet; the Compose route above has.
 | Dashboard shell: form, comparison states, map, slider, API status | ✅ Done |
 | Mapbox geocoding and directions, three-route fallback, checkpoints with ETAs | ✅ Done, tested |
 | Open-Meteo forecasts matched to ETAs, with grid-cell merging and a 1 h cache | ✅ Done, tested |
-| Planning pipeline and saved plans | ⏳ Next |
-| Routes and checkpoints on the map, popups | ⏳ |
+| Planning pipeline, recommendation reason, warnings, saved plans | ✅ Done, tested |
+| Map styling for all routes, checkpoint popups with weather, saved-plan links | ⏳ Next |
 | Corridor weather heatmap (49 hourly frames, client-side slider) | ⏳ |
 
 ## Design decisions
@@ -241,7 +246,7 @@ The platform route hasn't been tested yet; the Compose route above has.
 - **Mapbox has no truck profile.** Load weight changes risk scoring, not the roads chosen. Because the routing client returns plain route objects, a truck-aware provider (HERE, TomTom) would only need a new client.
 - **Always aiming for three routes.** Mapbox often returns only one or two. The backend then requests routes through via-points offset to each side of the primary route's midpoint (15%, then 8% of the straight-line distance). It drops candidates that are more than 1.5× longer or slower, mostly share the same road, or drive out to the via-point and back. When no good third road exists (Seattle → Portland, for example), it returns fewer routes rather than a bad one.
 - **Worldwide.** Geocoding searches every country and returns the matched place name, because geocoding is fuzzy and the driver should see what their text resolved to. No result language is forced: that breaks matching of local names ("München" matched a Swiss town). Mapbox caps a driving route at about 10,000 km, and a trip over that gets its own error message. Units stay imperial (mph, inches) everywhere, because the risk rules are written in them.
-- **Ferries are included.** Mapbox's driving profile uses ferries where they're the only link (Reykjavik → Oslo, for example) and counts their time in the ETA.
+- **Ferries are included but not flagged.** Mapbox's driving profile uses ferries where they're the only link (Reykjavik → Oslo, for example) and counts their time in the ETA. Detecting them reliably needs turn-by-turn steps, which made Mapbox responses 2–8× larger, so the UI doesn't warn about them yet.
 - **No Travel ranks first.** The brief doesn't place it, and a route with No Travel miles should never be recommended over one without.
 - **Forecast hour per ETA.** Wind uses the nearest forecast hour, since it's an instantaneous value. Rain, snow and gusts use the hour containing the ETA, since Open-Meteo reports them as totals or maxima over the preceding hour.
 - **Rain includes showers.** Open-Meteo reports large-scale `rain` and convective `showers` (thunderstorms) separately. Rain risk uses their sum, so a downpour isn't missed.
@@ -249,7 +254,8 @@ The platform route hasn't been tested yet; the Compose route above has.
 - **Forecast calls are economical.** Each location costs one Open-Meteo call (free tier: 600 a minute, 10,000 a day). Checkpoints are merged into ~5 km grid cells, mostly where routes overlap. Only checkpoints inside the 16-day forecast range are fetched, and forecasts are cached per cell for an hour in Redis, so repeating a plan costs no calls. If Redis is unreachable, plans still work and fetch directly. Checkpoints past the range are marked as having no forecast.
 - **All times are UTC**, both the departure input and every displayed time, matching the backend. Everyone sees the same values whatever their time zone.
 - **Imperial units straight from Open-Meteo** (mph, inches), so the risk rules need no unit conversion.
-- **501 rather than fake data** while the pipeline is unfinished.
+- **The route line is simplified for the map** (Douglas–Peucker, ~50 m tolerance): Lisbon → Moscow drops from ~51,000 to ~3,300 points per route. Checkpoints and ETAs use the full-detail geometry.
+- **The recommendation explains itself** by naming the first ranking rule that separates the winner from the runner-up, e.g. "No route has No Travel weather. Route B is recommended: it has 0 mi of Severe weather (Route A: 35 mi, Route C: 12 mi). It takes 25m longer than the fastest route (Route A)."
 - **One settings file** driven by environment variables, instead of per-environment settings modules.
 
 ## Repository structure

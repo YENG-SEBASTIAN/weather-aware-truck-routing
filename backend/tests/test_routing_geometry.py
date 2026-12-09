@@ -7,6 +7,7 @@ from apps.routing.geometry import (
     longitude_delta,
     offset_perpendicular,
     overlap_fraction,
+    simplify_line,
     wrap_longitude,
 )
 from apps.routing.types import Coordinate
@@ -131,3 +132,35 @@ class TestBacktrackFraction:
         ramp = route_option(polyline((0, 0), (1, 0), (1, 0.005), (0.995, 0.005), (1, 0), (2, 0)))
 
         assert backtrack_fraction(ramp) == 0
+
+
+class TestSimplifyLine:
+    def test_collinear_points_collapse_to_the_endpoints(self) -> None:
+        assert simplify_line(polyline((0, 0), (2, 0)), 0.0005) == [(0, 0), (2, 0)]
+
+    def test_corners_beyond_the_tolerance_are_kept(self) -> None:
+        line = polyline((0, 0), (1, 0), (1, 1), (2, 1))
+
+        assert simplify_line(line, 0.0005) == [(0, 0), (1, 0), (1, 1), (2, 1)]
+
+    def test_wiggles_within_the_tolerance_are_removed(self) -> None:
+        line = [(0, 0), (0.5, 0.0001), (1, -0.0001), (1.5, 0.0001), (2, 0)]
+
+        assert simplify_line(line, 0.0005) == [(0, 0), (2, 0)]
+
+    def test_every_dropped_point_stays_within_the_tolerance(self) -> None:
+        line = [(i * 0.01, 0.002 * ((i * 7) % 5 - 2)) for i in range(200)]
+
+        simplified = simplify_line(line, 0.003)
+
+        assert simplified[0] == line[0] and simplified[-1] == line[-1]
+        assert len(simplified) < len(line)
+
+    @pytest.mark.parametrize("line", [[], [(0, 0)], [(0, 0), (1, 1)]])
+    def test_short_lines_are_returned_unchanged(self, line) -> None:
+        assert simplify_line(line, 0.0005) == line
+
+    def test_closed_loop_keeps_its_far_point(self) -> None:
+        loop = [(0, 0), (1, 0), (1, 1), (0, 0)]
+
+        assert simplify_line(loop, 0.0005) == loop

@@ -152,3 +152,33 @@ def backtrack_fraction(route: RouteOption, min_loop_meters: float = 5_000) -> fl
             backtracked += meters
         travelled += meters
     return backtracked / total
+
+
+def simplify_line(
+    points: list[tuple[float, float]], tolerance_degrees: float
+) -> list[tuple[float, float]]:
+    if len(points) <= 2:
+        return list(points)
+
+    keep = [False] * len(points)
+    keep[0] = keep[-1] = True
+    stack = [(0, len(points) - 1)]
+    while stack:
+        first, last = stack.pop()
+        (x1, y1), (x2, y2) = points[first], points[last]
+        dx, dy = x2 - x1, y2 - y1
+        length = math.hypot(dx, dy)
+        farthest, farthest_distance = -1, tolerance_degrees
+        for i in range(first + 1, last):
+            x, y = points[i]
+            distance = (
+                abs(dy * x - dx * y + x2 * y1 - y2 * x1) / length
+                if length
+                else math.hypot(x - x1, y - y1)
+            )
+            if distance > farthest_distance:
+                farthest, farthest_distance = i, distance
+        if farthest != -1:
+            keep[farthest] = True
+            stack += [(first, farthest), (farthest, last)]
+    return [point for point, kept in zip(points, keep, strict=True) if kept]

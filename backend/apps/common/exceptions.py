@@ -30,12 +30,6 @@ class RouteNotFound(APIException):
     default_code = "route_not_found"
 
 
-class FeatureNotImplemented(APIException):
-    status_code = status.HTTP_501_NOT_IMPLEMENTED
-    default_detail = "This feature is not implemented yet."
-    default_code = "not_implemented"
-
-
 def api_exception_handler(exc: Exception, context: dict[str, Any]) -> Response | None:
     response = exception_handler(exc, context)
     if response is None:

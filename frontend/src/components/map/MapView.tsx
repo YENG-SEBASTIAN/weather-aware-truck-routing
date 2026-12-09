@@ -24,6 +24,7 @@ const WORLD_CENTER: [number, number] = [10, 25];
 const INITIAL_ZOOM = 1.3;
 const FIT_BOUNDS_PADDING_PX = 60;
 const MAX_RISK_SCORE = 4;
+const NO_FORECAST_COLOR = '#9e9e9e';
 
 const SOURCE_IDS = {
   heatmap: 'weather-heatmap',
@@ -60,8 +61,8 @@ function toCheckpointFeatures(
       type: 'Feature',
       geometry: { type: 'Point', coordinates: [checkpoint.lon, checkpoint.lat] },
       properties: {
-        color: RISK_LEVEL_META[checkpoint.risk_level].color,
-        label: RISK_LEVEL_META[checkpoint.risk_level].label,
+        color: checkpoint.risk_level ? RISK_LEVEL_META[checkpoint.risk_level].color : NO_FORECAST_COLOR,
+        label: checkpoint.risk_level ? RISK_LEVEL_META[checkpoint.risk_level].label : 'No forecast',
         mile: checkpoint.mile,
         eta: checkpoint.eta,
       },

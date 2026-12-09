@@ -41,10 +41,8 @@ export function RouteComparison({ state, selectedRouteId, onSelectRoute }: Route
       )}
 
       {state.status === 'error' && (
-        <Alert severity={state.error.code === 'not_implemented' ? 'info' : 'error'}>
-          <AlertTitle>
-            {state.error.code === 'not_implemented' ? 'Not available yet' : 'Could not plan this trip'}
-          </AlertTitle>
+        <Alert severity="error">
+          <AlertTitle>Could not plan this trip</AlertTitle>
           {state.error.message}
         </Alert>
       )}
