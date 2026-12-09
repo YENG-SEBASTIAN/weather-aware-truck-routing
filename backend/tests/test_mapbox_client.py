@@ -282,11 +282,51 @@ class TestDirections:
             client.get_route_options(ORIGIN, DESTINATION)
 
 
+NO_ROUTE = FakeResponse(200, {"code": "NoRoute", "message": "No route found", "routes": []})
+NEAR_COPY = polyline((0, 0), (1.6, 0), (1.8, 0.1), (2, 0))
+# The primary runs along the equator, so a via point sits at (2 × fraction, ±2 × ratio).
+VIA_GRID = [
+    (2 * fraction, side * 2 * ratio)
+    for fraction in (1 / 3, 1 / 2, 2 / 3)
+    for ratio in (0.1, 0.2, 0.35)
+    for side in (1, -1)
+]
+
+
+def via_points(
+    primary: FakeResponse, by_via: dict[tuple[float, float], FakeResponse | Exception]
+) -> Handler:
+    def handler(call: Call) -> FakeResponse | Exception:
+        if len(call.waypoints) == 2:
+            return primary
+        lon, lat = call.waypoints[1]
+        for (x, y), result in by_via.items():
+            if abs(lon - x) < 1e-3 and abs(lat - y) < 1e-3:
+                return result
+        return NO_ROUTE
+
+    return handler
+
+
 class TestViaPointFallback:
-    def test_fills_up_to_three_routes_with_via_points_on_both_sides(self) -> None:
-        client, session = make_client(
-            directions(
-                ok(mapbox_route(DIRECT)), via=[ok(mapbox_route(NORTH)), ok(mapbox_route(SOUTH))]
+    def test_tries_a_grid_of_via_points_on_both_sides(self) -> None:
+        client, session = make_client(via_points(ok(mapbox_route(DIRECT)), {}))
+
+        routes = client.get_route_options(ORIGIN, DESTINATION)
+
+        assert [r.route_id for r in routes] == ["r1"]
+        vias = sorted(
+            (round(lon, 3), round(lat, 3))
+            for lon, lat in (c.waypoints[1] for c in session.calls[1:])
+        )
+        assert vias == sorted((round(lon, 3), round(lat, 3)) for lon, lat in VIA_GRID)
+        assert all(call.params["alternatives"] == "false" for call in session.calls[1:])
+
+    def test_fills_up_to_three_routes(self) -> None:
+        client, _ = make_client(
+            via_points(
+                ok(mapbox_route(DIRECT)),
+                {(1.0, 0.4): ok(mapbox_route(NORTH)), (1.0, -0.4): ok(mapbox_route(SOUTH, 66))},
             )
         )
 
@@ -294,39 +334,46 @@ class TestViaPointFallback:
 
         assert [r.route_id for r in routes] == ["r1", "r2", "r3"]
         assert [r.geometry for r in routes] == [DIRECT, NORTH, SOUTH]
-        first_via, second_via = (call.waypoints[1] for call in session.calls[1:])
-        assert first_via == pytest.approx((1.0, 0.3), abs=1e-3)
-        assert second_via == pytest.approx((1.0, -0.3), abs=1e-3)
-        assert all(call.params["alternatives"] == "false" for call in session.calls[1:])
 
-    def test_stops_as_soon_as_three_routes_exist(self) -> None:
-        client, session = make_client(
-            directions(ok(mapbox_route(DIRECT), mapbox_route(SOUTH)), via=[ok(mapbox_route(NORTH))])
-        )
-
-        routes = client.get_route_options(ORIGIN, DESTINATION)
-
-        assert len(routes) == 3
-        assert len(session.calls) == 2
-
-    def test_tries_a_smaller_offset_when_the_first_candidates_are_rejected(self) -> None:
-        client, session = make_client(
-            directions(
+    def test_a_separate_corridor_beats_a_faster_near_copy(self) -> None:
+        client, _ = make_client(
+            via_points(
                 ok(mapbox_route(DIRECT)),
-                via=[
-                    ok(mapbox_route(HUGE_DETOUR)),
-                    ok(mapbox_route(HUGE_DETOUR)),
-                    ok(mapbox_route(FAR_NORTH)),
-                    ok(mapbox_route(FAR_SOUTH)),
-                ],
+                {
+                    (4 / 3, 0.2): ok(mapbox_route(NEAR_COPY, seconds_per_mile=50)),
+                    (1.0, 0.4): ok(mapbox_route(NORTH)),
+                    (1.0, -0.4): ok(mapbox_route(SOUTH, 66)),
+                },
             )
         )
 
         routes = client.get_route_options(ORIGIN, DESTINATION)
 
-        assert [r.geometry for r in routes] == [DIRECT, FAR_NORTH, FAR_SOUTH]
-        third_via = session.calls[3].waypoints[1]
-        assert third_via == pytest.approx((1.0, 0.16), abs=1e-3)
+        assert [r.geometry for r in routes] == [DIRECT, NORTH, SOUTH]
+
+    def test_a_near_copy_is_used_when_nothing_else_is_found(self) -> None:
+        client, _ = make_client(
+            via_points(
+                ok(mapbox_route(DIRECT)),
+                {(4 / 3, 0.2): ok(mapbox_route(NEAR_COPY)), (1.0, 0.4): ok(mapbox_route(NORTH))},
+            )
+        )
+
+        routes = client.get_route_options(ORIGIN, DESTINATION)
+
+        assert [r.geometry for r in routes] == [DIRECT, NORTH, NEAR_COPY]
+
+    def test_only_the_missing_routes_are_added(self) -> None:
+        client, _ = make_client(
+            via_points(
+                ok(mapbox_route(DIRECT), mapbox_route(SOUTH)),
+                {(1.0, 0.4): ok(mapbox_route(NORTH)), (1.0, 0.7): ok(mapbox_route(FAR_NORTH))},
+            )
+        )
+
+        routes = client.get_route_options(ORIGIN, DESTINATION)
+
+        assert [r.geometry for r in routes] == [DIRECT, SOUTH, NORTH]
 
     @pytest.mark.parametrize(
         "rejected",
@@ -339,19 +386,19 @@ class TestViaPointFallback:
     )
     def test_unsuitable_candidates_are_dropped(self, rejected: dict[str, Any]) -> None:
         client, session = make_client(
-            directions(ok(mapbox_route(DIRECT)), via=[ok(rejected) for _ in range(4)])
+            via_points(ok(mapbox_route(DIRECT)), {via: ok(rejected) for via in VIA_GRID})
         )
 
         routes = client.get_route_options(ORIGIN, DESTINATION)
 
         assert [r.route_id for r in routes] == ["r1"]
-        assert len(session.calls) == 5
+        assert len(session.calls) == 1 + len(VIA_GRID)
 
     def test_candidate_matching_another_alternative_is_dropped(self) -> None:
         client, _ = make_client(
-            directions(
+            via_points(
                 ok(mapbox_route(DIRECT), mapbox_route(NORTH)),
-                via=[ok(mapbox_route(NORTH)), ok(mapbox_route(SOUTH))],
+                {(1.0, 0.4): ok(mapbox_route(NORTH)), (1.0, -0.4): ok(mapbox_route(SOUTH))},
             )
         )
 
@@ -361,14 +408,14 @@ class TestViaPointFallback:
 
     def test_failed_via_requests_are_skipped(self) -> None:
         client, _ = make_client(
-            directions(
+            via_points(
                 ok(mapbox_route(DIRECT)),
-                via=[
-                    FakeResponse(200, {"code": "NoSegment"}),
-                    FakeResponse(503, {"message": "unavailable"}),
-                    ok(mapbox_route(FAR_NORTH)),
-                    requests.Timeout(),
-                ],
+                {
+                    (1.0, 0.4): FakeResponse(200, {"code": "NoSegment"}),
+                    (1.0, -0.4): FakeResponse(503, {"message": "unavailable"}),
+                    (1.0, 0.7): ok(mapbox_route(FAR_NORTH)),
+                    (1.0, -0.7): requests.Timeout(),
+                },
             )
         )
 
@@ -378,7 +425,7 @@ class TestViaPointFallback:
 
     def test_rejected_token_during_fallback_is_not_swallowed(self) -> None:
         client, _ = make_client(
-            directions(ok(mapbox_route(DIRECT)), via=[FakeResponse(401, {"message": "no"})])
+            via_points(ok(mapbox_route(DIRECT)), {(1.0, 0.4): FakeResponse(401, {"message": "no"})})
         )
 
         with pytest.raises(ServiceNotConfigured):

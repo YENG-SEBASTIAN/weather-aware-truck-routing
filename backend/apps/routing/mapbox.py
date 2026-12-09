@@ -1,4 +1,5 @@
 import logging
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from typing import Any
 
@@ -37,7 +38,12 @@ NO_ROUTE_CODES = {"NoRoute", "NoSegment", "InvalidInput"}
 TOO_LONG_MESSAGE = "maximum distance"
 
 MAX_ROUTES = 3
-VIA_OFFSET_RATIOS = (0.15, 0.08)
+VIA_FRACTIONS = (1 / 3, 1 / 2, 2 / 3)
+VIA_OFFSET_RATIOS = (0.1, 0.2, 0.35)
+MAX_VIA_REQUESTS_IN_FLIGHT = 6
+# Each point of overlap costs as much as the same share of extra travel time,
+# so a slower but separate corridor can beat a near-copy of a chosen route.
+OVERLAP_PENALTY = 1.0
 MAX_OVERLAP_RATIO = 0.9
 MAX_DETOUR_RATIO = 1.5
 MAX_BACKTRACK_RATIO = 0.05
@@ -106,24 +112,49 @@ class MapboxClient:
     ) -> list[RouteOption]:
         primary = existing[0]
         profile = RouteProfile(primary)
-        midpoint = profile.locate(profile.total_miles / 2).coordinate
         straight_meters = haversine_meters(origin, destination)
+        vias = [
+            offset_perpendicular(
+                profile.locate(profile.total_miles * fraction).coordinate,
+                origin,
+                destination,
+                ratio * straight_meters,
+                side,
+            )
+            for fraction in VIA_FRACTIONS
+            for ratio in VIA_OFFSET_RATIOS
+            for side in (1, -1)
+        ]
+        with ThreadPoolExecutor(max_workers=MAX_VIA_REQUESTS_IN_FLIGHT) as executor:
+            candidates = list(
+                executor.map(lambda via: self._via_route(origin, via, destination), vias)
+            )
 
+        pool = [c for c in candidates if c is not None and _is_reasonable_detour(c, primary)]
+        chosen = list(existing)
         found: list[RouteOption] = []
-        for ratio in VIA_OFFSET_RATIOS:
-            for side in (1, -1):
-                if len(found) >= needed:
-                    return found
-                offset_meters = ratio * straight_meters
-                via = offset_perpendicular(midpoint, origin, destination, offset_meters, side)
-                try:
-                    candidate = self._directions([origin, via, destination], alternatives=False)[0]
-                except (RouteNotFound, ExternalServiceError) as exc:
-                    logger.info("Skipped via-point route candidate: %s", type(exc).__name__)
-                    continue
-                if _is_acceptable_alternative(candidate, primary, (*existing, *found)):
-                    found.append(candidate)
+        while len(found) < needed:
+            scored = [
+                (_alternative_score(c, primary, chosen), index)
+                for index, c in enumerate(pool)
+                if _max_overlap(c, chosen) <= MAX_OVERLAP_RATIO
+            ]
+            if not scored:
+                break
+            _, index = min(scored)
+            best = pool.pop(index)
+            chosen.append(best)
+            found.append(best)
         return found
+
+    def _via_route(
+        self, origin: Coordinate, via: Coordinate, destination: Coordinate
+    ) -> RouteOption | None:
+        try:
+            return self._directions([origin, via, destination], alternatives=False)[0]
+        except (RouteNotFound, ExternalServiceError) as exc:
+            logger.info("Skipped via-point route candidate: %s", type(exc).__name__)
+            return None
 
     def _directions(self, waypoints: list[Coordinate], alternatives: bool) -> list[RouteOption]:
         path = DIRECTIONS_PATH + ";".join(f"{point.lon},{point.lat}" for point in waypoints)
@@ -176,16 +207,23 @@ class MapboxClient:
             raise ExternalServiceError("Mapbox returned an unreadable response.") from None
 
 
-def _is_acceptable_alternative(
-    candidate: RouteOption, primary: RouteOption, chosen: tuple[RouteOption, ...]
-) -> bool:
+def _is_reasonable_detour(candidate: RouteOption, primary: RouteOption) -> bool:
     if candidate.distance_meters > MAX_DETOUR_RATIO * primary.distance_meters:
         return False
     if candidate.duration_seconds > MAX_DETOUR_RATIO * primary.duration_seconds:
         return False
-    if backtrack_fraction(candidate) > MAX_BACKTRACK_RATIO:
-        return False
-    return all(overlap_fraction(candidate, route) <= MAX_OVERLAP_RATIO for route in chosen)
+    return backtrack_fraction(candidate) <= MAX_BACKTRACK_RATIO
+
+
+def _max_overlap(candidate: RouteOption, chosen: list[RouteOption]) -> float:
+    return max(overlap_fraction(candidate, route) for route in chosen)
+
+
+def _alternative_score(
+    candidate: RouteOption, primary: RouteOption, chosen: list[RouteOption]
+) -> float:
+    extra_time = candidate.duration_seconds / primary.duration_seconds - 1
+    return extra_time + OVERLAP_PENALTY * _max_overlap(candidate, chosen)
 
 
 def _parse_route(raw: dict[str, Any], route_id: str) -> RouteOption:
