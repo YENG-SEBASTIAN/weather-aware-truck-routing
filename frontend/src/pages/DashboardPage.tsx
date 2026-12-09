@@ -35,7 +35,6 @@ export function DashboardPage() {
 
   const handleSubmit = (request: TripPlanRequest) => {
     setSelectedRouteId(null);
-    setForecastHour(0);
     void submit(request);
   };
 
