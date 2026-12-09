@@ -9,3 +9,6 @@ class WeatherConditions:
     gust_mph: float  # shown only, not scored
     rain_in_per_hr: float
     snow_in_per_hr: float
+
+
+HourlyForecast = dict[datetime, WeatherConditions]

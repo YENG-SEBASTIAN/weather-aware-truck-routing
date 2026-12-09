@@ -4,7 +4,7 @@ A full-stack web app that helps truck drivers choose the **safest route** by com
 
 The driver enters an origin, a destination, a departure time, the load weight and a checkpoint interval (10 / 25 / 50 miles). The app fetches up to three alternative routes and estimates when the truck reaches each checkpoint. It checks the forecast **for that moment**, scores the risk with the assessment's weather and load rules, and recommends a route. Everything is shown on an interactive map with a 0–48 hour forecast slider.
 
-> **Status:** the platform, the risk engine, routing with checkpoints and the UI shell are complete and tested. Weather fetching and the planning pipeline are in progress. See [Project status](#project-status).
+> **Status:** the platform, the risk engine, routing with checkpoints, forecasts at each checkpoint's ETA and the UI shell are complete and tested. The planning pipeline that connects them is next. See [Project status](#project-status).
 
 ---
 
@@ -22,7 +22,7 @@ python3 -c "import secrets; print(secrets.token_urlsafe(50))"   # paste into DJA
 docker compose up --build
 ```
 
-This starts the **production stack**: gunicorn, nginx and PostgreSQL. When all three containers are healthy, open:
+This starts the **production stack**: gunicorn, nginx, PostgreSQL and Redis. When all four containers are healthy, open:
 
 | URL | What |
 |---|---|
@@ -60,13 +60,13 @@ The source folders are bind-mounted into the containers, so edits apply immediat
 Run these while the dev stack is up:
 
 ```bash
-docker compose -f docker-compose.dev.yml exec backend pytest            # 232 tests
+docker compose -f docker-compose.dev.yml exec backend pytest            # 285 tests
 docker compose -f docker-compose.dev.yml exec backend ruff check .
 docker compose -f docker-compose.dev.yml exec frontend npm run typecheck
 docker compose -f docker-compose.dev.yml exec frontend npm run lint
 ```
 
-The backend tests cover every risk threshold boundary, the load rules (including a check that load can never *lower* risk), each route-ranking tie-break, checkpoint placement and ETAs (including a slow middle section), the Mapbox client and its three-route fallback against Mapbox-shaped responses, trip input validation, and the health endpoint with the database up and down.
+The backend tests cover every risk threshold boundary, the load rules (including a check that load can never *lower* risk), each route-ranking tie-break, checkpoint placement and ETAs (including a slow middle section), the Mapbox client and its three-route fallback against Mapbox-shaped responses, the forecast hour chosen for each ETA, the Open-Meteo client (units checked, showers counted as rain), the forecast range and the cache, trip input validation, and the health endpoint with the database up and down.
 
 ---
 
@@ -82,6 +82,7 @@ The backend tests cover every risk threshold boundary, the load rules (including
 | Backend | Django 5.2, Django REST Framework | Required by the brief (Django) |
 | Config | django-environ, one `config/settings.py` | Dev and prod differ only by environment variables |
 | Database | PostgreSQL 16 | Stores trip plans |
+| Cache | Redis 7 | Forecast cache shared by all gunicorn workers; each Open-Meteo location costs an API call |
 | External APIs | Mapbox (geocoding, directions), Open-Meteo (forecasts) | Open-Meteo is free and needs no key |
 | Serving | gunicorn, WhiteNoise, nginx | Production app server, compressed static files, SPA hosting |
 | Infra | Docker multi-stage builds, Docker Compose | One command for each environment |
@@ -97,7 +98,7 @@ The backend tests cover every risk threshold boundary, the load rules (including
  departure time             2. Geocode origin/destination (Mapbox)             ✅ done
  load weight (lb)           3. Fetch up to 3 routes + per-segment timings      ✅ done
  interval (10/25/50 mi)     4. Place checkpoints every N miles, compute ETAs   ✅ done
-                            5. Forecast at each checkpoint's ETA (Open-Meteo)  ⏳
+                            5. Forecast at each checkpoint's ETA (Open-Meteo)  ✅ done
                             6. Classify risk per checkpoint (+ load rules)     ✅ done
                             7. Route metrics + ranking → recommendation        ✅ done
                             8. Save the plan, return routes to the map         ⏳
@@ -139,7 +140,7 @@ React + MUI (nginx in production)              Django REST API /api/v1/ (gunicor
 └───────────────────────────────┘              │ risk     rules, assessment, ranking      │
                                                └────────────────────┬─────────────────────┘
                                                                     │
-                                                               PostgreSQL
+                                                          PostgreSQL + Redis
 ```
 
 - **Views handle HTTP only.** Serializers validate input, and business logic lives in plain modules that can be tested without HTTP.
@@ -181,6 +182,7 @@ Both Compose files read `.env`. Every variable is listed in [`.env.example`](.en
 | `DJANGO_ALLOWED_HOSTS`, `DJANGO_CORS_ALLOWED_ORIGINS`, `DJANGO_CSRF_TRUSTED_ORIGINS` | Hostnames and origins of your deployment |
 | `DJANGO_SECURE_COOKIES`, `DJANGO_SECURE_SSL_REDIRECT`, `DJANGO_SECURE_HSTS_SECONDS` | HTTPS hardening. Leave off for local http; turn on behind TLS. |
 | `DATABASE_*` or `DATABASE_URL` | `DATABASE_URL` (provided by most hosts) overrides the individual parts |
+| `REDIS_URL` | Forecast cache. Compose sets it to its `redis` service. When empty, each process uses an in-memory cache. |
 | `MAPBOX_ACCESS_TOKEN` | Server-side token for geocoding and directions |
 | `VITE_MAPBOX_ACCESS_TOKEN` | **Public** `pk.*` token for the map, URL-restricted to your domains |
 | `VITE_API_BASE_URL` | API URL baked into the frontend build |
@@ -194,7 +196,7 @@ Both Compose files read `.env`. Every variable is listed in [`.env.example`](.en
 
 | File | Purpose |
 |---|---|
-| `docker-compose.yml` | **Production**: gunicorn + nginx + Postgres, health checks, restart policies, migrations on start |
+| `docker-compose.yml` | **Production**: gunicorn + nginx + Postgres + Redis, health checks, restart policies, migrations on start |
 | `docker-compose.dev.yml` | **Development**: Django and Vite dev servers with bind mounts and hot reload |
 | `backend/Dockerfile` | Multi-stage: `development` and `production` (default). Production installs gunicorn, collects static files at build time and runs as a non-root user. |
 | `frontend/Dockerfile` | Multi-stage: `development` (Vite) and `production` (default). Production builds the static bundle and serves it from nginx with SPA fallback, gzip and long-lived caching for hashed assets. |
@@ -229,8 +231,8 @@ The platform route hasn't been tested yet; the Compose route above has.
 | Trip input validation (backend and frontend) | ✅ Done |
 | Dashboard shell: form, comparison states, map, slider, API status | ✅ Done |
 | Mapbox geocoding and directions, three-route fallback, checkpoints with ETAs | ✅ Done, tested |
-| Open-Meteo forecasts matched to ETAs | ⏳ Next |
-| Planning pipeline and saved plans | ⏳ |
+| Open-Meteo forecasts matched to ETAs, with grid-cell merging and a 1 h cache | ✅ Done, tested |
+| Planning pipeline and saved plans | ⏳ Next |
 | Routes and checkpoints on the map, popups | ⏳ |
 | Corridor weather heatmap (49 hourly frames, client-side slider) | ⏳ |
 
@@ -241,7 +243,10 @@ The platform route hasn't been tested yet; the Compose route above has.
 - **Worldwide.** Geocoding searches every country and returns the matched place name, because geocoding is fuzzy and the driver should see what their text resolved to. No result language is forced: that breaks matching of local names ("München" matched a Swiss town). Mapbox caps a driving route at about 10,000 km, and a trip over that gets its own error message. Units stay imperial (mph, inches) everywhere, because the risk rules are written in them.
 - **Ferries are included.** Mapbox's driving profile uses ferries where they're the only link (Reykjavik → Oslo, for example) and counts their time in the ETA.
 - **No Travel ranks first.** The brief doesn't place it, and a route with No Travel miles should never be recommended over one without.
-- **Forecast hour per ETA.** Wind uses the nearest forecast hour, since it's an instantaneous value. Rain and snow use the hour containing the ETA, since Open-Meteo reports them as hourly totals.
+- **Forecast hour per ETA.** Wind uses the nearest forecast hour, since it's an instantaneous value. Rain, snow and gusts use the hour containing the ETA, since Open-Meteo reports them as totals or maxima over the preceding hour.
+- **Rain includes showers.** Open-Meteo reports large-scale `rain` and convective `showers` (thunderstorms) separately. Rain risk uses their sum, so a downpour isn't missed.
+- **Units are checked on every response.** Open-Meteo returns mph and inches as requested; any other unit is rejected instead of silently skewing risk scores.
+- **Forecast calls are economical.** Each location costs one Open-Meteo call (free tier: 600 a minute, 10,000 a day). Checkpoints are merged into ~5 km grid cells, mostly where routes overlap. Only checkpoints inside the 16-day forecast range are fetched, and forecasts are cached per cell for an hour in Redis, so repeating a plan costs no calls. If Redis is unreachable, plans still work and fetch directly. Checkpoints past the range are marked as having no forecast.
 - **All times are UTC**, both the departure input and every displayed time, matching the backend. Everyone sees the same values whatever their time zone.
 - **Imperial units straight from Open-Meteo** (mph, inches), so the risk rules need no unit conversion.
 - **501 rather than fake data** while the pipeline is unfinished.
@@ -256,7 +261,7 @@ The platform route hasn't been tested yet; the Compose route above has.
 │   │   ├── common/        health check, error handler, BaseModel (UUID id + timestamps)
 │   │   ├── trips/         TripPlan model, request validation, plan endpoint
 │   │   ├── routing/       Mapbox client, three-route fallback, checkpoints with ETAs
-│   │   ├── weather/       Open-Meteo client, forecast-at-ETA (in progress)
+│   │   ├── weather/       Open-Meteo client, forecast hour per ETA, grid cells, cache
 │   │   └── risk/          rules.py, assessment.py, ranking.py
 │   ├── tests/             pytest suite
 │   ├── requirements/      base / development / production
