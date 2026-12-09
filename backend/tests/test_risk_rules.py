@@ -19,14 +19,14 @@ L, M, H, S, NT = (
     [
         (0, L),
         (24.9, L),
-        (25.0, M),  # "25–34" Moderate
+        (25.0, M),
         (34.0, M),
         (34.9, M),  # integer-range gap stays in the lower band
         (35.0, H),
         (44.9, H),
         (45.0, S),
         (54.9, S),
-        (55.0, NT),  # "≥55 mph"
+        (55.0, NT),
         (80.0, NT),
     ],
 )

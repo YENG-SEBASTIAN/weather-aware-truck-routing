@@ -28,8 +28,6 @@ _env_file = REPO_ROOT / ".env"
 if _env_file.exists():
     environ.Env.read_env(_env_file, overwrite=False)
 
-# Core
-
 SECRET_KEY = env("DJANGO_SECRET_KEY")
 DEBUG = env("DJANGO_DEBUG")
 ALLOWED_HOSTS = env("DJANGO_ALLOWED_HOSTS")
@@ -45,10 +43,8 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
-    # Third party
     "rest_framework",
     "corsheaders",
-    # Local
     "apps.common",
     "apps.trips",
     "apps.routing",
@@ -90,9 +86,6 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
 
-# Database
-
-# DATABASE_URL (set by most hosts) overrides the DATABASE_* parts.
 if env("DATABASE_URL"):
     DATABASES = {"default": env.db("DATABASE_URL")}
 else:
@@ -111,14 +104,10 @@ DATABASES["default"]["CONN_HEALTH_CHECKS"] = True
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-# Internationalisation
-
 LANGUAGE_CODE = "en-us"
 TIME_ZONE = "UTC"
 USE_I18N = True
 USE_TZ = True
-
-# Static files
 
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
@@ -130,8 +119,6 @@ STORAGES = {
         else "whitenoise.storage.CompressedManifestStaticFilesStorage"
     },
 }
-
-# Django REST Framework
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [],
@@ -145,18 +132,12 @@ REST_FRAMEWORK = {
     "UNAUTHENTICATED_USER": None,
 }
 
-# CORS
-
 CORS_ALLOWED_ORIGINS = env("DJANGO_CORS_ALLOWED_ORIGINS")
-
-# External services (server-side only)
 
 MAPBOX_ACCESS_TOKEN = env("MAPBOX_ACCESS_TOKEN")
 MAPBOX_BASE_URL = env("MAPBOX_BASE_URL")
 OPEN_METEO_BASE_URL = env("OPEN_METEO_BASE_URL")
 EXTERNAL_API_TIMEOUT_SECONDS = env("EXTERNAL_API_TIMEOUT_SECONDS")
-
-# Cache
 
 REDIS_URL = env("REDIS_URL")
 CACHES = {
@@ -167,8 +148,6 @@ CACHES = {
     )
 }
 
-# Production hardening
-
 if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SECURE_CONTENT_TYPE_NOSNIFF = True
@@ -176,8 +155,6 @@ if not DEBUG:
     CSRF_COOKIE_SECURE = env("DJANGO_SECURE_COOKIES")
     SECURE_SSL_REDIRECT = env("DJANGO_SECURE_SSL_REDIRECT")
     SECURE_HSTS_SECONDS = env("DJANGO_SECURE_HSTS_SECONDS")
-
-# Logging
 
 LOGGING = {
     "version": 1,
