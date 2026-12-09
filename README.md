@@ -44,28 +44,21 @@ docker compose down -v   # stop and delete the database volume
 
 ---
 
-## Development mode (hot reload)
-
-```bash
-docker compose -f docker-compose.dev.yml up --build
-```
-
-| URL | What |
-|---|---|
-| <http://localhost:5173> | Vite dev server with hot module reload (planner at `/planner`) |
-| <http://localhost:8000/api/v1/> | Django dev server with autoreload and the browsable API |
-
-The source folders are bind-mounted into the containers, so edits apply immediately. `DJANGO_DEBUG` is forced on, and a placeholder secret key is used if `.env` has none. The dev and production stacks both use port 8000, so run one at a time.
-
 ## Tests and code quality
 
-Run these while the dev stack is up:
+The tests need no Docker, database server or API keys: they run on SQLite with fake Mapbox and Open-Meteo responses.
 
 ```bash
-docker compose -f docker-compose.dev.yml exec backend pytest            # 342 tests
-docker compose -f docker-compose.dev.yml exec backend ruff check .
-docker compose -f docker-compose.dev.yml exec frontend npm run typecheck
-docker compose -f docker-compose.dev.yml exec frontend npm run lint
+cd backend
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements/development.txt
+DJANGO_DEBUG=True DJANGO_SECRET_KEY=test DATABASE_URL=sqlite:///test.sqlite3 pytest   # 342 tests
+ruff check .
+
+cd ../frontend
+npm ci
+npm run typecheck
+npm run lint
 ```
 
 The backend tests cover every risk threshold boundary, the load rules (including a check that load can never *lower* risk), each route-ranking tie-break, checkpoint placement and ETAs (including a slow middle section), the Mapbox client and its three-route fallback against Mapbox-shaped responses, the forecast hour chosen for each ETA, the Open-Meteo client (units checked, showers counted as rain), the forecast range and the cache, the corridor grid (coverage, cap, antimeridian) and the heatmap endpoint (load rules, forecast range, saved after the first build, retry after a weather failure), trip input validation, and the health endpoint with the database up and down.
@@ -209,9 +202,8 @@ Both Compose files read `.env`. Every variable is listed in [`.env.example`](.en
 | File | Purpose |
 |---|---|
 | `docker-compose.yml` | **Production**: gunicorn + nginx + Postgres + Redis, health checks, restart policies, migrations on start |
-| `docker-compose.dev.yml` | **Development**: Django and Vite dev servers with bind mounts and hot reload |
-| `backend/Dockerfile` | Multi-stage: `development` and `production` (default). Production installs gunicorn, collects static files at build time and runs as a non-root user. |
-| `frontend/Dockerfile` | Multi-stage: `development` (Vite) and `production` (default). Production builds the static bundle and serves it from nginx with SPA fallback, gzip and long-lived caching for hashed assets. |
+| `backend/Dockerfile` | Production image: installs gunicorn, collects static files at build time and runs as a non-root user. |
+| `frontend/Dockerfile` | Multi-stage: builds the static bundle and serves it from nginx with SPA fallback, gzip and long-lived caching for hashed assets. |
 | `backend/entrypoint.sh` | Runs `migrate` when `DJANGO_MIGRATE_ON_START=true`, then starts the server |
 
 **Production behaviour, verified locally:** `DEBUG` off, JSON-only API, admin static files served by WhiteNoise (hashed, gzipped, cached for a year), gunicorn workers, nginx SPA routing, CORS limited to configured origins, all containers healthy.
@@ -295,7 +287,6 @@ The platform route hasn't been tested yet; the Compose route above has.
 │   │   ├── layouts/ pages/ hooks/ theme/ types/ utils/
 │   ├── nginx.conf
 │   └── Dockerfile
-├── docker-compose.yml      production
-├── docker-compose.dev.yml  development
+├── docker-compose.yml      production stack
 └── .env.example
 ```
