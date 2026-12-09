@@ -1,10 +1,8 @@
-# Brief's ranking order, with No Travel miles compared first (the brief doesn't rank them).
 from collections.abc import Sequence
 from dataclasses import dataclass
 
 from .rules import RiskLevel
 
-# Rounding stops floating-point noise from deciding a winner.
 MILES_PRECISION = 1
 AVERAGE_RISK_PRECISION = 2
 
