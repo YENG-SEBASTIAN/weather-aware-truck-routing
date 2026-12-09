@@ -214,11 +214,17 @@ docker compose up -d --build
 
 Put a TLS-terminating reverse proxy in front (Caddy, Traefik, nginx or a cloud load balancer). Then set `DJANGO_SECURE_COOKIES=True`, `DJANGO_SECURE_SSL_REDIRECT=True` and a non-zero `DJANGO_SECURE_HSTS_SECONDS`. `python manage.py check --deploy` then has no warnings left to report.
 
-**On a container platform** (Render, Railway, Fly.io, ECS, …):
-- **Backend:** build `backend/Dockerfile`, which targets production by default. The image listens on `$PORT` (default 8000) and accepts `DATABASE_URL`. Run `python manage.py migrate` as a release command, or set `DJANGO_MIGRATE_ON_START=true` for a single instance.
-- **Frontend:** build `frontend/Dockerfile` with `--build-arg VITE_API_BASE_URL=https://your-api/api/v1` (and the public Mapbox token). Alternatively, run `npm run build` and serve `frontend/dist/` from any static host.
+**On Render:** [`render.yaml`](render.yaml) is a Render Blueprint that creates the whole stack: the API from `backend/Dockerfile`, the React app as a static site, PostgreSQL 16 and a Key Value (Redis) cache.
 
-The platform route hasn't been tested yet; the Compose route above has.
+1. In the Render dashboard, choose **New → Blueprint** and select this repository.
+2. When asked, paste `MAPBOX_ACCESS_TOKEN` (server token) and `VITE_MAPBOX_ACCESS_TOKEN` (public `pk.*` token). The Django secret key is generated for you.
+3. Apply. The API runs its migrations on start. The app is then at `https://weather-truck-routing.onrender.com`.
+
+Render gives each service a hostname from its name, with a suffix added if the name is taken. If either hostname differs from the one in `render.yaml`, update `DJANGO_CORS_ALLOWED_ORIGINS` and `DJANGO_CSRF_TRUSTED_ORIGINS` on the API and `VITE_API_BASE_URL` on the static site, then redeploy both. `ALLOWED_HOSTS` picks up the API's hostname automatically from `RENDER_EXTERNAL_HOSTNAME`. If the public Mapbox token is URL-restricted, add the static site's URL to it.
+
+Everything uses Render's free plans. A free API service sleeps after 15 minutes without traffic and takes about a minute to wake, and a free database expires after 30 days. For a demo that has to respond instantly, move the API to a paid instance and the database to a paid plan.
+
+**On another container platform** (Railway, Fly.io, ECS, …): build `backend/Dockerfile`, which listens on `$PORT` (default 8000) and accepts `DATABASE_URL`, and set `DJANGO_MIGRATE_ON_START=true` for a single instance or run `python manage.py migrate` as a release command. Build the frontend with `npm run build` and `VITE_API_BASE_URL=https://your-api/api/v1`, then serve `frontend/dist/` from any static host with a fallback to `index.html`.
 
 ---
 
