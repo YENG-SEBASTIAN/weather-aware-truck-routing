@@ -12,3 +12,15 @@ export async function createTripPlan(
     throw toApiError(error);
   }
 }
+
+export async function getTripPlan(planId: string, signal?: AbortSignal): Promise<TripPlanResponse> {
+  try {
+    const response = await apiClient.get<TripPlanResponse>(
+      `/trips/plans/${encodeURIComponent(planId)}/`,
+      { signal },
+    );
+    return response.data;
+  } catch (error) {
+    throw toApiError(error);
+  }
+}

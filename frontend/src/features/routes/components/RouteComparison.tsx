@@ -2,6 +2,8 @@ import AltRouteIcon from '@mui/icons-material/AltRoute';
 import { Alert, AlertTitle, Skeleton, Stack, Typography } from '@mui/material';
 
 import { EmptyState } from '../../../components/EmptyState';
+import { formatDateTime } from '../../../utils/format';
+import { CopyPlanLinkButton } from '../../trips/components/CopyPlanLinkButton';
 import type { TripPlanState } from '../../trips/hooks/useTripPlan';
 import { routeColor } from '../routeColors';
 import { RouteSummaryCard } from './RouteSummaryCard';
@@ -33,7 +35,9 @@ export function RouteComparison({ state, selectedRouteId, onSelectRoute }: Route
       {state.status === 'loading' && (
         <>
           <Typography variant="body2" color="text.secondary">
-            Fetching routes and checking the weather along each one…
+            {state.source === 'saved'
+              ? 'Opening the saved plan…'
+              : 'Fetching routes and checking the weather along each one…'}
           </Typography>
           {Array.from({ length: SKELETON_COUNT }, (_, i) => (
             <Skeleton key={i} variant="rounded" height={132} />
@@ -43,13 +47,23 @@ export function RouteComparison({ state, selectedRouteId, onSelectRoute }: Route
 
       {state.status === 'error' && (
         <Alert severity="error">
-          <AlertTitle>Could not plan this trip</AlertTitle>
-          {state.error.message}
+          <AlertTitle>
+            {state.source === 'saved' ? 'Could not open this saved plan' : 'Could not plan this trip'}
+          </AlertTitle>
+          {state.source === 'saved' && state.error.status === 404
+            ? 'No saved plan matches this link. Check that it was copied in full.'
+            : state.error.message}
         </Alert>
       )}
 
       {state.status === 'success' && (
         <>
+          {state.source === 'saved' && (
+            <Alert severity="info">
+              Saved plan for a departure on {formatDateTime(state.data.departure_at)}. The weather
+              shown is the forecast from when it was planned.
+            </Alert>
+          )}
           {state.data.warnings.map((warning) => (
             <Alert key={warning} severity="warning">
               {warning}
@@ -71,6 +85,7 @@ export function RouteComparison({ state, selectedRouteId, onSelectRoute }: Route
               onSelect={onSelectRoute}
             />
           ))}
+          <CopyPlanLinkButton planId={state.data.id} />
         </>
       )}
     </Stack>

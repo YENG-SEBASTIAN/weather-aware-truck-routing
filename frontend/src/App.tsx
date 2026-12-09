@@ -11,17 +11,17 @@ const DashboardPage = lazy(() =>
 );
 
 export default function App() {
+  const dashboard = (
+    <Suspense fallback={<PageLoader />}>
+      <DashboardPage />
+    </Suspense>
+  );
+
   return (
     <Routes>
       <Route path={PATHS.home} element={<LandingPage />} />
-      <Route
-        path={PATHS.planner}
-        element={
-          <Suspense fallback={<PageLoader />}>
-            <DashboardPage />
-          </Suspense>
-        }
-      />
+      <Route path={PATHS.planner} element={dashboard} />
+      <Route path={PATHS.savedPlan} element={dashboard} />
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );

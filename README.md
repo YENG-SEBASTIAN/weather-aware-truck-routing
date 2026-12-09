@@ -238,8 +238,8 @@ The platform route hasn't been tested yet; the Compose route above has.
 | Mapbox geocoding and directions, three-route fallback, checkpoints with ETAs | ✅ Done, tested |
 | Open-Meteo forecasts matched to ETAs, with grid-cell merging and a 1 h cache | ✅ Done, tested |
 | Planning pipeline, recommendation reason, warnings, saved plans | ✅ Done, tested |
-| Map styling for all routes, checkpoint popups with weather, saved-plan links | ⏳ Next |
-| Corridor weather heatmap (49 hourly frames, client-side slider) | ⏳ |
+| Map: a distinct colour per route, checkpoint popups with weather and cause, saved-plan links | ✅ Done |
+| Corridor weather heatmap (49 hourly frames, client-side slider) | ⏳ Next |
 
 ## Design decisions
 
@@ -247,6 +247,8 @@ The platform route hasn't been tested yet; the Compose route above has.
 - **Always aiming for three routes.** Mapbox often returns only one or two. The backend then requests routes through via-points offset to each side of the primary route's midpoint (15%, then 8% of the straight-line distance). It drops candidates that are more than 1.5× longer or slower, mostly share the same road, or drive out to the via-point and back. When no good third road exists (Seattle → Portland, for example), it returns fewer routes rather than a bad one.
 - **Worldwide.** Geocoding searches every country and returns the matched place name, because geocoding is fuzzy and the driver should see what their text resolved to. No result language is forced: that breaks matching of local names ("München" matched a Swiss town). Mapbox caps a driving route at about 10,000 km, and a trip over that gets its own error message. Units stay imperial (mph, inches) everywhere, because the risk rules are written in them.
 - **Ferries are included but not flagged.** Mapbox's driving profile uses ferries where they're the only link (Reykjavik → Oslo, for example) and counts their time in the ETA. Detecting them reliably needs turn-by-turn steps, which made Mapbox responses 2–8× larger, so the UI doesn't warn about them yet.
+- **One colour per route, risk on the dots.** Each route line has its own colour (blue, fuchsia, cyan), matched on its card and kept out of the green-to-red risk palette. Risk is shown by the checkpoint dots. Colouring the lines by risk would make overlapping routes hard to tell apart.
+- **Shareable plans.** Every plan gets its own URL (`/plan/<id>`). Opening it reloads the saved result, with the weather as forecast at planning time, and costs no Mapbox or Open-Meteo calls.
 - **No Travel ranks first.** The brief doesn't place it, and a route with No Travel miles should never be recommended over one without.
 - **Forecast hour per ETA.** Wind uses the nearest forecast hour, since it's an instantaneous value. Rain, snow and gusts use the hour containing the ETA, since Open-Meteo reports them as totals or maxima over the preceding hour.
 - **Rain includes showers.** Open-Meteo reports large-scale `rain` and convective `showers` (thunderstorms) separately. Rain risk uses their sum, so a downpour isn't missed.

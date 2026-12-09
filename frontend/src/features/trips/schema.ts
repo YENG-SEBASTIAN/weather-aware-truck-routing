@@ -75,3 +75,13 @@ export function toTripPlanRequest(values: TripFormValues): TripPlanRequest {
     interval_miles: values.intervalMiles,
   };
 }
+
+export function toTripFormValues(request: TripPlanRequest): TripFormValues {
+  return {
+    origin: request.origin,
+    destination: request.destination,
+    departureAt: toUtcInputValue(new Date(request.departure_at)),
+    loadLb: request.load_lb,
+    intervalMiles: request.interval_miles,
+  };
+}

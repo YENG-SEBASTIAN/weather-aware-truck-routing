@@ -12,10 +12,10 @@ import { useEffect, useRef, useState } from 'react';
 import { RISK_LEVEL_META } from '../../features/risk/riskLevels';
 import { routeColor } from '../../features/routes/routeColors';
 import { EMPTY_HEATMAP_FRAME, type HeatmapFrame } from '../../features/weather/heatmap';
-import type { RouteOption } from '../../types/api';
+import type { Checkpoint, RouteOption } from '../../types/api';
 import { env } from '../../utils/env';
-import { formatDateTime } from '../../utils/format';
 import { EmptyState } from '../EmptyState';
+import { buildCheckpointPopup, checkpointColor } from './checkpointPopup';
 
 export interface MapViewProps {
   routes: RouteOption[];
@@ -28,7 +28,8 @@ const WORLD_CENTER: [number, number] = [10, 25];
 const INITIAL_ZOOM = 1.3;
 const FIT_BOUNDS_PADDING_PX = 60;
 const MAX_RISK_SCORE = 4;
-const NO_FORECAST_COLOR = '#9e9e9e';
+const OPEN_METEO_ATTRIBUTION =
+  '<a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Weather data by Open-Meteo.com</a>';
 
 const SOURCE_IDS = {
   heatmap: 'weather-heatmap',
@@ -39,10 +40,7 @@ const ROUTE_CASING_LAYER_ID = 'routes-casing';
 const CHECKPOINT_LAYER_ID = 'checkpoints';
 
 type RouteFeatures = FeatureCollection<LineString, { id: string; color: string; selected: boolean }>;
-type CheckpointFeatures = FeatureCollection<
-  Point,
-  { color: string; label: string; mile: number; eta: string }
->;
+type CheckpointFeatures = FeatureCollection<Point, { index: number; color: string }>;
 
 function toRouteFeatures(routes: RouteOption[], selectedRouteId: string | null): RouteFeatures {
   return {
@@ -55,22 +53,17 @@ function toRouteFeatures(routes: RouteOption[], selectedRouteId: string | null):
   };
 }
 
-function toCheckpointFeatures(
-  routes: RouteOption[],
-  selectedRouteId: string | null,
-): CheckpointFeatures {
-  const route = routes.find((candidate) => candidate.id === selectedRouteId);
+function selectedCheckpoints(routes: RouteOption[], selectedRouteId: string | null): Checkpoint[] {
+  return routes.find((route) => route.id === selectedRouteId)?.checkpoints ?? [];
+}
+
+function toCheckpointFeatures(checkpoints: Checkpoint[]): CheckpointFeatures {
   return {
     type: 'FeatureCollection',
-    features: (route?.checkpoints ?? []).map((checkpoint) => ({
+    features: checkpoints.map((checkpoint, index) => ({
       type: 'Feature',
       geometry: { type: 'Point', coordinates: [checkpoint.lon, checkpoint.lat] },
-      properties: {
-        color: checkpoint.risk_level ? RISK_LEVEL_META[checkpoint.risk_level].color : NO_FORECAST_COLOR,
-        label: checkpoint.risk_level ? RISK_LEVEL_META[checkpoint.risk_level].label : 'No forecast',
-        mile: checkpoint.mile,
-        eta: checkpoint.eta,
-      },
+      properties: { index, color: checkpointColor(checkpoint) },
     })),
   };
 }
@@ -132,7 +125,7 @@ function addSourcesAndLayers(map: MapboxMap) {
     },
   });
 
-  map.addSource(SOURCE_IDS.checkpoints, { type: 'geojson', data: toCheckpointFeatures([], null) });
+  map.addSource(SOURCE_IDS.checkpoints, { type: 'geojson', data: toCheckpointFeatures([]) });
   map.addLayer({
     id: CHECKPOINT_LAYER_ID,
     type: 'circle',
@@ -153,6 +146,8 @@ function setSourceData(map: MapboxMap, sourceId: string, data: FeatureCollection
 function MapCanvas({ routes, selectedRouteId, heatmapFrame }: MapViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapboxMap | null>(null);
+  const checkpointsRef = useRef<Checkpoint[]>([]);
+  const popupRef = useRef<mapboxgl.Popup | null>(null);
   const [isLoaded, setIsLoaded] = useState(false);
   const [mapError, setMapError] = useState<string | null>(null);
 
@@ -166,6 +161,7 @@ function MapCanvas({ routes, selectedRouteId, heatmapFrame }: MapViewProps) {
       style: MAP_STYLE,
       center: WORLD_CENTER,
       zoom: INITIAL_ZOOM,
+      customAttribution: OPEN_METEO_ATTRIBUTION,
     });
     map.addControl(new mapboxgl.NavigationControl(), 'top-left');
 
@@ -182,11 +178,21 @@ function MapCanvas({ routes, selectedRouteId, heatmapFrame }: MapViewProps) {
     map.on('click', CHECKPOINT_LAYER_ID, (event) => {
       const feature = event.features?.[0];
       if (!feature || feature.geometry.type !== 'Point') return;
-      const { label, mile, eta } = feature.properties as CheckpointFeatures['features'][number]['properties'];
-      new mapboxgl.Popup({ offset: 10 })
+      const { index } = feature.properties as CheckpointFeatures['features'][number]['properties'];
+      const checkpoints = checkpointsRef.current;
+      const checkpoint = checkpoints[index];
+      if (!checkpoint) return;
+      popupRef.current?.remove();
+      popupRef.current = new mapboxgl.Popup({ offset: 10, maxWidth: '260px' })
         .setLngLat(feature.geometry.coordinates as [number, number])
-        .setHTML(`<strong>${label}</strong><br/>Mile ${mile}<br/>ETA ${formatDateTime(eta)}`)
+        .setDOMContent(buildCheckpointPopup(checkpoint, index === checkpoints.length - 1))
         .addTo(map);
+    });
+    map.on('mouseenter', CHECKPOINT_LAYER_ID, () => {
+      map.getCanvas().style.cursor = 'pointer';
+    });
+    map.on('mouseleave', CHECKPOINT_LAYER_ID, () => {
+      map.getCanvas().style.cursor = '';
     });
 
     // Resize when the sidebar toggles.
@@ -204,8 +210,11 @@ function MapCanvas({ routes, selectedRouteId, heatmapFrame }: MapViewProps) {
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !isLoaded) return;
+    const checkpoints = selectedCheckpoints(routes, selectedRouteId);
+    checkpointsRef.current = checkpoints;
+    popupRef.current?.remove();
     setSourceData(map, SOURCE_IDS.routes, toRouteFeatures(routes, selectedRouteId));
-    setSourceData(map, SOURCE_IDS.checkpoints, toCheckpointFeatures(routes, selectedRouteId));
+    setSourceData(map, SOURCE_IDS.checkpoints, toCheckpointFeatures(checkpoints));
   }, [isLoaded, routes, selectedRouteId]);
 
   // Fit only when new routes arrive, not on selection.
