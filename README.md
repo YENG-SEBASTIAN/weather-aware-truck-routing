@@ -174,7 +174,7 @@ To run it on your own server instead, use `docker compose up -d --build` behind 
 ## Design decisions
 
 - **Load weight affects risk, not the route.** Mapbox has no truck-specific roads, so the load only changes the risk score.
-- **Up to three routes.** If Mapbox returns fewer, the app looks for sensible alternatives, and shows fewer rather than a bad one.
+- **Up to three routes.** If Mapbox returns fewer, the app tries detours on both sides and picks the ones that are quick but follow different roads from the routes already chosen. It shows fewer rather than a bad one.
 - **Weather at arrival time.** Each checkpoint uses the forecast for when the truck gets there, not when it leaves.
 - **No Travel ranks first.** The brief doesn't rank it, but a route with any No Travel miles should never be recommended.
 - **Rain includes thunderstorms.** Rain risk adds Open-Meteo's showers to its rain, so downpours aren't missed.
