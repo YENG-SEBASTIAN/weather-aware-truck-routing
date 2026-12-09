@@ -6,8 +6,6 @@ The driver enters an origin, a destination, a departure time, the load weight an
 
 > **Status:** feature-complete: routes, checkpoints, forecasts at each ETA, risk scoring, the recommendation, shareable saved plans and the 0–48 h corridor heatmap. See [Project status](#project-status).
 
-![Planner: Denver to Chicago with three routes, the recommended route's checkpoints and the corridor heatmap at +18 h](screenshots/planner-heatmap.png)
-
 ---
 
 ## Quick start
@@ -100,8 +98,6 @@ The backend tests cover every risk threshold boundary, the load rules (including
 ```
 
 **Accurate ETAs:** each checkpoint's arrival time comes from the routing provider's **per-segment durations**, not distance divided by average speed. Slow stretches such as cities and mountains push later checkpoints later, and the forecast is looked up for that exact time.
-
-![Checkpoint popup: risk level, ETA, wind, gusts, rain, snow and what caused the level](screenshots/checkpoint-popup.png)
 
 ## Risk rules and recommendation
 
