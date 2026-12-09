@@ -83,6 +83,7 @@ export interface TripPlanResponse {
 export interface HeatmapResponse {
   start: string;
   hours: number;
+  cell_degrees: number; // cell height; width is cell_degrees / cos(lat)
   points: Array<[lon: number, lat: number]>;
-  frames: number[][]; // frames[hour][pointIndex] = risk score
+  frames: Array<Array<number | null>>; // frames[hour][pointIndex] = risk score 0–4, null = no forecast
 }

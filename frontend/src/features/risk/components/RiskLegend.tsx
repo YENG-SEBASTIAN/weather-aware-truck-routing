@@ -1,8 +1,9 @@
 import { Box, Paper, Stack, Typography } from '@mui/material';
+import { memo } from 'react';
 
 import { RISK_LEVELS, RISK_LEVEL_META } from '../riskLevels';
 
-export function RiskLegend() {
+export const RiskLegend = memo(function RiskLegend() {
   return (
     <Paper elevation={2} sx={{ px: 1.5, py: 1 }}>
       <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
@@ -20,4 +21,4 @@ export function RiskLegend() {
       </Stack>
     </Paper>
   );
-}
+});

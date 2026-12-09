@@ -72,7 +72,7 @@ def forecast_at_etas(
     start = floor_hour(min(eta for _, eta in in_range))
     end = ceil_hour(max(eta for _, eta in in_range))
     cells = list(dict.fromkeys(cell for cell, _ in in_range))
-    hourly_by_cell = _hourly_for_cells(client, cells, start, end)
+    hourly_by_cell = hourly_for_cells(client, cells, start, end)
     return [
         conditions_at(hourly_by_cell[grid_cell(location)], eta)
         if ceil_hour(eta) <= horizon
@@ -94,7 +94,7 @@ def _covers(hourly: HourlyForecast, start: datetime, end: datetime) -> bool:
     return True
 
 
-def _hourly_for_cells(
+def hourly_for_cells(
     client: OpenMeteoClient, cells: list[Coordinate], start: datetime, end: datetime
 ) -> dict[Coordinate, HourlyForecast]:
     cached = _read_cache([_cache_key(cell) for cell in cells])

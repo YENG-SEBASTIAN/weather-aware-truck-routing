@@ -16,6 +16,7 @@ from apps.weather.forecast import forecast_at_etas
 from apps.weather.open_meteo import OpenMeteoClient
 from apps.weather.types import WeatherConditions
 
+from .heatmap import build_heatmap
 from .models import TripPlan
 from .recommendation import build_warnings, explain_recommendation
 
@@ -109,6 +110,22 @@ def plan_trip(
 
 def plan_response(plan: TripPlan) -> dict[str, Any]:
     return {"id": str(plan.id), **(plan.result or {})}
+
+
+def plan_heatmap(
+    plan: TripPlan, weather: OpenMeteoClient | None = None, now: datetime | None = None
+) -> dict[str, Any]:
+    # Built on first request and saved, so reopening a plan costs no forecast calls.
+    if plan.heatmap is None:
+        plan.heatmap = build_heatmap(
+            plan.result or {},
+            plan.departure_at,
+            plan.load_lb,
+            weather or OpenMeteoClient.from_settings(),
+            now=now,
+        )
+        plan.save(update_fields=["heatmap", "updated_at"])
+    return plan.heatmap
 
 
 def _geocode_both(

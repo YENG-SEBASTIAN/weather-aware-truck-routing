@@ -5,7 +5,7 @@ import { EmptyState } from '../../../components/EmptyState';
 import { formatDateTime } from '../../../utils/format';
 import { CopyPlanLinkButton } from '../../trips/components/CopyPlanLinkButton';
 import type { TripPlanState } from '../../trips/hooks/useTripPlan';
-import { routeColor } from '../routeColors';
+import { routeColor, routeLabel } from '../routeColors';
 import { RouteSummaryCard } from './RouteSummaryCard';
 
 interface RouteComparisonProps {
@@ -14,7 +14,6 @@ interface RouteComparisonProps {
   onSelectRoute: (routeId: string) => void;
 }
 
-const ROUTE_LABELS = ['Route A', 'Route B', 'Route C'];
 const SKELETON_COUNT = 3;
 
 export function RouteComparison({ state, selectedRouteId, onSelectRoute }: RouteComparisonProps) {
@@ -78,7 +77,7 @@ export function RouteComparison({ state, selectedRouteId, onSelectRoute }: Route
             <RouteSummaryCard
               key={route.id}
               route={route}
-              label={ROUTE_LABELS[index] ?? `Route ${index + 1}`}
+              label={routeLabel(index)}
               color={routeColor(index)}
               isRecommended={route.id === state.data.recommended_route_id}
               isSelected={route.id === selectedRouteId}

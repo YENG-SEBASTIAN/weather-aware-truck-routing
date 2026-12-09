@@ -14,6 +14,7 @@ class TripPlan(BaseModel):
         choices=[(miles, f"{miles} miles") for miles in CHECKPOINT_INTERVAL_MILES]
     )
     result = models.JSONField(null=True, blank=True)
+    heatmap = models.JSONField(null=True, blank=True)
 
     class Meta:
         ordering = ["-created_at"]

@@ -9,9 +9,14 @@ import mapboxgl, {
 import 'mapbox-gl/dist/mapbox-gl.css';
 import { useEffect, useRef, useState } from 'react';
 
-import { RISK_LEVEL_META } from '../../features/risk/riskLevels';
 import { routeColor } from '../../features/routes/routeColors';
-import { EMPTY_HEATMAP_FRAME, type HeatmapFrame } from '../../features/weather/heatmap';
+import type { TruckPosition } from '../../features/routes/truckPosition';
+import {
+  EMPTY_HEATMAP_CELLS,
+  heatmapFillColor,
+  heatmapFillOpacity,
+  type HeatmapCells,
+} from '../../features/weather/heatmap';
 import type { Checkpoint, RouteOption } from '../../types/api';
 import { env } from '../../utils/env';
 import { EmptyState } from '../EmptyState';
@@ -20,14 +25,15 @@ import { buildCheckpointPopup, checkpointColor } from './checkpointPopup';
 export interface MapViewProps {
   routes: RouteOption[];
   selectedRouteId: string | null;
-  heatmapFrame: HeatmapFrame;
+  heatmapCells: HeatmapCells;
+  forecastHour: number;
+  truckPosition: TruckPosition | null;
 }
 
 const MAP_STYLE = 'mapbox://styles/mapbox/light-v11';
 const WORLD_CENTER: [number, number] = [10, 25];
 const INITIAL_ZOOM = 1.3;
 const FIT_BOUNDS_PADDING_PX = 60;
-const MAX_RISK_SCORE = 4;
 const OPEN_METEO_ATTRIBUTION =
   '<a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Weather data by Open-Meteo.com</a>';
 
@@ -35,12 +41,28 @@ const SOURCE_IDS = {
   heatmap: 'weather-heatmap',
   routes: 'routes',
   checkpoints: 'checkpoints',
+  truck: 'truck',
 } as const;
 const ROUTE_CASING_LAYER_ID = 'routes-casing';
 const CHECKPOINT_LAYER_ID = 'checkpoints';
 
 type RouteFeatures = FeatureCollection<LineString, { id: string; color: string; selected: boolean }>;
 type CheckpointFeatures = FeatureCollection<Point, { index: number; color: string }>;
+
+function toTruckFeatures(position: TruckPosition | null): FeatureCollection<Point> {
+  return {
+    type: 'FeatureCollection',
+    features: position
+      ? [
+          {
+            type: 'Feature',
+            geometry: { type: 'Point', coordinates: position.coordinates },
+            properties: {},
+          },
+        ]
+      : [],
+  };
+}
 
 function toRouteFeatures(routes: RouteOption[], selectedRouteId: string | null): RouteFeatures {
   return {
@@ -69,32 +91,22 @@ function toCheckpointFeatures(checkpoints: Checkpoint[]): CheckpointFeatures {
 }
 
 function addSourcesAndLayers(map: MapboxMap) {
-  map.addSource(SOURCE_IDS.heatmap, { type: 'geojson', data: EMPTY_HEATMAP_FRAME });
-  map.addLayer({
-    id: SOURCE_IDS.heatmap,
-    type: 'heatmap',
-    source: SOURCE_IDS.heatmap,
-    paint: {
-      'heatmap-weight': ['interpolate', ['linear'], ['get', 'weight'], 0, 0, MAX_RISK_SCORE, 1],
-      'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 3, 18, 8, 45],
-      'heatmap-opacity': 0.55,
-      'heatmap-color': [
-        'interpolate',
-        ['linear'],
-        ['heatmap-density'],
-        0,
-        'rgba(0,0,0,0)',
-        0.2,
-        RISK_LEVEL_META.low.color,
-        0.45,
-        RISK_LEVEL_META.moderate.color,
-        0.7,
-        RISK_LEVEL_META.high.color,
-        1,
-        RISK_LEVEL_META.severe.color,
-      ],
+  // Under the base map's labels so place names stay readable.
+  const firstLabelLayerId = map.getStyle()?.layers?.find((layer) => layer.type === 'symbol')?.id;
+  map.addSource(SOURCE_IDS.heatmap, { type: 'geojson', data: EMPTY_HEATMAP_CELLS });
+  map.addLayer(
+    {
+      id: SOURCE_IDS.heatmap,
+      type: 'fill',
+      source: SOURCE_IDS.heatmap,
+      paint: {
+        'fill-color': heatmapFillColor(0),
+        'fill-opacity': heatmapFillOpacity(0),
+        'fill-antialias': false,
+      },
     },
-  });
+    firstLabelLayerId,
+  );
 
   map.addSource(SOURCE_IDS.routes, { type: 'geojson', data: toRouteFeatures([], null) });
   const routeLayout: LineLayerSpecification['layout'] = {
@@ -137,13 +149,32 @@ function addSourcesAndLayers(map: MapboxMap) {
       'circle-stroke-width': 2,
     },
   });
+
+  map.addSource(SOURCE_IDS.truck, { type: 'geojson', data: toTruckFeatures(null) });
+  map.addLayer({
+    id: SOURCE_IDS.truck,
+    type: 'circle',
+    source: SOURCE_IDS.truck,
+    paint: {
+      'circle-radius': 9,
+      'circle-color': '#0f172a',
+      'circle-stroke-color': '#ffffff',
+      'circle-stroke-width': 3,
+    },
+  });
 }
 
 function setSourceData(map: MapboxMap, sourceId: string, data: FeatureCollection) {
   (map.getSource(sourceId) as GeoJSONSource | undefined)?.setData(data);
 }
 
-function MapCanvas({ routes, selectedRouteId, heatmapFrame }: MapViewProps) {
+function MapCanvas({
+  routes,
+  selectedRouteId,
+  heatmapCells,
+  forecastHour,
+  truckPosition,
+}: MapViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapboxMap | null>(null);
   const checkpointsRef = useRef<Checkpoint[]>([]);
@@ -229,8 +260,22 @@ function MapCanvas({ routes, selectedRouteId, heatmapFrame }: MapViewProps) {
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !isLoaded) return;
-    setSourceData(map, SOURCE_IDS.heatmap, heatmapFrame);
-  }, [isLoaded, heatmapFrame]);
+    setSourceData(map, SOURCE_IDS.heatmap, heatmapCells);
+  }, [isLoaded, heatmapCells]);
+
+  // Every hour is already in the cell data, so moving the slider only swaps the paint.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !isLoaded) return;
+    map.setPaintProperty(SOURCE_IDS.heatmap, 'fill-color', heatmapFillColor(forecastHour));
+    map.setPaintProperty(SOURCE_IDS.heatmap, 'fill-opacity', heatmapFillOpacity(forecastHour));
+  }, [isLoaded, forecastHour]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !isLoaded) return;
+    setSourceData(map, SOURCE_IDS.truck, toTruckFeatures(truckPosition));
+  }, [isLoaded, truckPosition]);
 
   return (
     <Box sx={{ position: 'absolute', inset: 0 }}>
