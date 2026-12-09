@@ -22,6 +22,7 @@ env = environ.Env(
     OPEN_METEO_BASE_URL=(str, "https://api.open-meteo.com/v1"),
     EXTERNAL_API_TIMEOUT_SECONDS=(float, 10.0),
     REDIS_URL=(str, ""),
+    RENDER_EXTERNAL_HOSTNAME=(str, ""),
 )
 
 _env_file = REPO_ROOT / ".env"
@@ -31,6 +32,8 @@ if _env_file.exists():
 SECRET_KEY = env("DJANGO_SECRET_KEY")
 DEBUG = env("DJANGO_DEBUG")
 ALLOWED_HOSTS = env("DJANGO_ALLOWED_HOSTS")
+if env("RENDER_EXTERNAL_HOSTNAME"):
+    ALLOWED_HOSTS.append(env("RENDER_EXTERNAL_HOSTNAME"))
 CSRF_TRUSTED_ORIGINS = env("DJANGO_CSRF_TRUSTED_ORIGINS")
 
 if not DEBUG and SECRET_KEY.startswith("dev-insecure"):
