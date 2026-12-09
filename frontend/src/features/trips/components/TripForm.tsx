@@ -15,12 +15,14 @@ import {
   ToggleButtonGroup,
   Typography,
 } from '@mui/material';
+import { useEffect } from 'react';
 import { Controller, useForm, type FieldPath } from 'react-hook-form';
 
 import type { CheckpointIntervalMiles, TripPlanRequest } from '../../../types/api';
 import { CHECKPOINT_INTERVAL_OPTIONS, MAX_LOAD_LB } from '../constants';
 import {
   getDefaultTripFormValues,
+  toTripFormValues,
   toTripPlanRequest,
   tripFormSchema,
   type TripFormValues,
@@ -29,21 +31,27 @@ import {
 interface TripFormProps {
   onSubmit: (request: TripPlanRequest) => void;
   isSubmitting: boolean;
+  savedRequest: TripPlanRequest | null;
 }
 
 const LOAD_STEP_LB = 500;
 
-export function TripForm({ onSubmit, isSubmitting }: TripFormProps) {
+export function TripForm({ onSubmit, isSubmitting, savedRequest }: TripFormProps) {
   const {
     register,
     control,
     handleSubmit,
+    reset,
     formState: { errors },
   } = useForm<TripFormValues>({
     resolver: zodResolver(tripFormSchema),
     defaultValues: getDefaultTripFormValues(),
     mode: 'onTouched',
   });
+
+  useEffect(() => {
+    if (savedRequest) reset(toTripFormValues(savedRequest));
+  }, [savedRequest, reset]);
 
   // MUI TextField forwards `ref` to its wrapper; React Hook Form needs the <input>.
   const field = (name: FieldPath<TripFormValues>, options?: Parameters<typeof register>[1]) => {

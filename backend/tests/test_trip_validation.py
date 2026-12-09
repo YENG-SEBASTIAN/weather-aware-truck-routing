@@ -92,9 +92,3 @@ class TestTripPlanEndpoint:
         error = response.json()["error"]
         assert error["code"] == "validation_error"
         assert "load_lb" in error["details"]
-
-    def test_valid_request_reaches_pipeline_which_is_not_implemented_yet(self, api_client) -> None:
-        response = api_client.post(PLAN_URL, valid_payload(), format="json")
-
-        assert response.status_code == 501
-        assert response.json()["error"]["code"] == "not_implemented"

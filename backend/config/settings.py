@@ -21,6 +21,7 @@ env = environ.Env(
     MAPBOX_BASE_URL=(str, "https://api.mapbox.com"),
     OPEN_METEO_BASE_URL=(str, "https://api.open-meteo.com/v1"),
     EXTERNAL_API_TIMEOUT_SECONDS=(float, 10.0),
+    REDIS_URL=(str, ""),
 )
 
 _env_file = REPO_ROOT / ".env"
@@ -154,6 +155,17 @@ MAPBOX_ACCESS_TOKEN = env("MAPBOX_ACCESS_TOKEN")
 MAPBOX_BASE_URL = env("MAPBOX_BASE_URL")
 OPEN_METEO_BASE_URL = env("OPEN_METEO_BASE_URL")
 EXTERNAL_API_TIMEOUT_SECONDS = env("EXTERNAL_API_TIMEOUT_SECONDS")
+
+# Cache
+
+REDIS_URL = env("REDIS_URL")
+CACHES = {
+    "default": (
+        {"BACKEND": "django.core.cache.backends.redis.RedisCache", "LOCATION": REDIS_URL}
+        if REDIS_URL
+        else {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}
+    )
+}
 
 # Production hardening
 

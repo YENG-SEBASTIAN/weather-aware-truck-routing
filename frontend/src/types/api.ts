@@ -36,8 +36,8 @@ export interface Checkpoint {
   lon: number;
   eta: string;
   covered_miles: number;
-  weather: WeatherConditions;
-  risk_level: RiskLevel;
+  weather: WeatherConditions | null;
+  risk_level: RiskLevel | null;
   drivers: Array<'wind' | 'rain' | 'snow'>;
 }
 
@@ -46,6 +46,7 @@ export interface RouteRiskSummary {
   severe_miles: number;
   high_miles: number;
   no_travel_miles: number;
+  no_forecast_miles: number;
   average_risk: number; // distance-weighted, 0–4
 }
 
@@ -59,8 +60,20 @@ export interface RouteOption {
   checkpoints: Checkpoint[];
 }
 
+export interface ResolvedPlace {
+  query: string;
+  label: string;
+  lat: number;
+  lon: number;
+}
+
 export interface TripPlanResponse {
   id: string;
+  origin: ResolvedPlace;
+  destination: ResolvedPlace;
+  departure_at: string;
+  load_lb: number;
+  interval_miles: CheckpointIntervalMiles;
   recommended_route_id: string;
   recommendation_reason: string;
   warnings: string[];
@@ -70,6 +83,7 @@ export interface TripPlanResponse {
 export interface HeatmapResponse {
   start: string;
   hours: number;
+  cell_degrees: number; // cell height; width is cell_degrees / cos(lat)
   points: Array<[lon: number, lat: number]>;
-  frames: number[][]; // frames[hour][pointIndex] = risk score
+  frames: Array<Array<number | null>>; // frames[hour][pointIndex] = risk score 0–4, null = no forecast
 }

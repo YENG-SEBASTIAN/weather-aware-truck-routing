@@ -9,12 +9,17 @@ class Coordinate:
 
 
 @dataclass(frozen=True)
+class GeocodedPlace:
+    label: str
+    coordinate: Coordinate
+
+
+@dataclass(frozen=True)
 class RouteOption:
     route_id: str
     geometry: list[tuple[float, float]]  # (lon, lat)
     distance_meters: float
     duration_seconds: float
-    # Per-segment data, used for accurate checkpoint ETAs.
     segment_distances_meters: list[float]
     segment_durations_seconds: list[float]
 
