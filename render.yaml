@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: weather-truck-routing-api
+    name: weather-route-risk-api
     runtime: docker
     plan: free
     dockerfilePath: ./backend/Dockerfile
@@ -12,25 +12,25 @@ services:
       - key: DJANGO_MIGRATE_ON_START
         value: "true"
       - key: DJANGO_CORS_ALLOWED_ORIGINS
-        value: https://weather-truck-routing.onrender.com
+        value: https://weather-route-risk.onrender.com
       - key: DJANGO_CSRF_TRUSTED_ORIGINS
-        value: https://weather-truck-routing-api.onrender.com
+        value: https://weather-route-risk-api.onrender.com
       - key: GUNICORN_WORKERS
         value: "2"
       - key: DATABASE_URL
         fromDatabase:
-          name: weather-truck-routing-db
+          name: weather-route-risk-db
           property: connectionString
       - key: REDIS_URL
         fromService:
           type: keyvalue
-          name: weather-truck-routing-cache
+          name: weather-route-risk-cache
           property: connectionString
       - key: MAPBOX_ACCESS_TOKEN
         sync: false
 
   - type: web
-    name: weather-truck-routing
+    name: weather-route-risk
     runtime: static
     buildCommand: cd frontend && npm ci && npm run build
     staticPublishPath: ./frontend/dist
@@ -46,18 +46,18 @@ services:
       - key: NODE_VERSION
         value: "24"
       - key: VITE_API_BASE_URL
-        value: https://weather-truck-routing-api.onrender.com/api/v1
+        value: https://weather-route-risk-api.onrender.com/api/v1
       - key: VITE_MAPBOX_ACCESS_TOKEN
         sync: false
 
   - type: keyvalue
-    name: weather-truck-routing-cache
+    name: weather-route-risk-cache
     plan: free
     ipAllowList: []
     maxmemoryPolicy: allkeys-lru
 
 databases:
-  - name: weather-truck-routing-db
+  - name: weather-route-risk-db
     plan: free
     postgresMajorVersion: "16"
     databaseName: truck_routing

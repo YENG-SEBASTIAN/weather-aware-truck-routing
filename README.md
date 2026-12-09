@@ -218,7 +218,7 @@ Put a TLS-terminating reverse proxy in front (Caddy, Traefik, nginx or a cloud l
 
 1. In the Render dashboard, choose **New → Blueprint** and select this repository.
 2. When asked, paste `MAPBOX_ACCESS_TOKEN` (server token) and `VITE_MAPBOX_ACCESS_TOKEN` (public `pk.*` token). The Django secret key is generated for you.
-3. Apply. The API runs its migrations on start. The app is then at `https://weather-truck-routing.onrender.com`.
+3. Apply. The API runs its migrations on start. The app is then at `https://weather-route-risk.onrender.com`.
 
 Render gives each service a hostname from its name, with a suffix added if the name is taken. If either hostname differs from the one in `render.yaml`, update `DJANGO_CORS_ALLOWED_ORIGINS` and `DJANGO_CSRF_TRUSTED_ORIGINS` on the API and `VITE_API_BASE_URL` on the static site, then redeploy both. `ALLOWED_HOSTS` picks up the API's hostname automatically from `RENDER_EXTERNAL_HOSTNAME`. If the public Mapbox token is URL-restricted, add the static site's URL to it.
 
