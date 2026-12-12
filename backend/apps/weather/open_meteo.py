@@ -1,5 +1,6 @@
 import logging
-from collections.abc import Sequence
+import time
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -30,6 +31,9 @@ UNIT_PARAMS = {
     "timeformat": "unixtime",
 }
 MAX_COORDINATES_PER_REQUEST = 200
+# Short enough to finish well inside the 60 s gunicorn timeout. Only the per-minute limit is
+# retried: the hourly and daily ones will not clear in seconds.
+RATE_LIMIT_RETRY_DELAYS_SECONDS = (3.0, 6.0)
 FORECAST_DAYS = 16
 HOUR_FORMAT = "%Y-%m-%dT%H:%M"
 
@@ -41,11 +45,16 @@ def forecast_horizon(now: datetime) -> datetime:
 
 class OpenMeteoClient:
     def __init__(
-        self, base_url: str, timeout_seconds: float, session: requests.Session | None = None
+        self,
+        base_url: str,
+        timeout_seconds: float,
+        session: requests.Session | None = None,
+        sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         self._base_url = base_url.rstrip("/")
         self._timeout_seconds = timeout_seconds
         self._session = session or requests.Session()
+        self._sleep = sleep
 
     @classmethod
     def from_settings(cls) -> "OpenMeteoClient":
@@ -76,17 +85,22 @@ class OpenMeteoClient:
             "end_hour": end.strftime(HOUR_FORMAT),
             **UNIT_PARAMS,
         }
-        try:
-            response = self._session.get(
-                self._base_url + FORECAST_PATH, params=params, timeout=self._timeout_seconds
-            )
-        except requests.Timeout:
-            raise ExternalServiceError("The weather service did not respond in time.") from None
-        except requests.RequestException:
-            raise ExternalServiceError("Could not reach the weather service.") from None
+        for delay in (*RATE_LIMIT_RETRY_DELAYS_SECONDS, None):
+            response = self._get(params)
+            if response.status_code != 429:
+                break
+            reason = _reason(response)
+            logger.warning("Open-Meteo rate limit (%s locations): %s", len(batch), reason)
+            if not _is_minutely(reason):
+                raise ExternalServiceError(
+                    "Weather service usage limit reached for now. Try again later."
+                )
+            if delay is None:
+                raise ExternalServiceError(
+                    "Weather service rate limit reached. Try again in a minute."
+                )
+            self._sleep(delay)
 
-        if response.status_code == 429:
-            raise ExternalServiceError("Weather service rate limit reached. Try again shortly.")
         try:
             body = response.json()
         except ValueError:
@@ -109,6 +123,33 @@ class OpenMeteoClient:
             raise ExternalServiceError(
                 "The weather service returned an unexpected response."
             ) from exc
+
+    def _get(self, params: dict[str, str]) -> requests.Response:
+        try:
+            return self._session.get(
+                self._base_url + FORECAST_PATH, params=params, timeout=self._timeout_seconds
+            )
+        except requests.Timeout:
+            raise ExternalServiceError("The weather service did not respond in time.") from None
+        except requests.RequestException:
+            raise ExternalServiceError("Could not reach the weather service.") from None
+
+
+def _reason(response: requests.Response) -> str | None:
+    try:
+        body = response.json()
+    except ValueError:
+        return None
+    reason = body.get("reason") if isinstance(body, dict) else None
+    return reason if isinstance(reason, str) else None
+
+
+def _is_minutely(reason: str | None) -> bool:
+    # With no reason given, assume the per-minute limit: the only one a retry can clear.
+    if reason is None:
+        return True
+    lowered = reason.lower()
+    return "hourly" not in lowered and "daily" not in lowered
 
 
 def _parse_location(location: dict[str, Any]) -> HourlyForecast:
