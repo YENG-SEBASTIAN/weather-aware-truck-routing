@@ -26,14 +26,19 @@ def build_heatmap(
     lines = [route["geometry"] for route in result.get("routes", [])]
     grid = corridor_grid(lines, GRID_SPACING_KM, CORRIDOR_HALF_WIDTH_KM, MAX_GRID_POINTS)
     times = [departure_at + HOUR * hour for hour in range(HEATMAP_HOURS + 1)]
-    horizon = forecast_horizon(now or datetime.now(UTC))
+    now = now or datetime.now(UTC)
+    horizon = forecast_horizon(now)
     in_range = [moment for moment in times if ceil_hour(moment) <= horizon]
 
     frames: list[list[int | None]] = [[None] * len(grid.points) for _ in times]
     if in_range and grid.points:
         cells = [grid_cell(point) for point in grid.points]
         hourly = hourly_for_cells(
-            client, list(dict.fromkeys(cells)), floor_hour(in_range[0]), ceil_hour(in_range[-1])
+            client,
+            list(dict.fromkeys(cells)),
+            floor_hour(in_range[0]),
+            ceil_hour(in_range[-1]),
+            now,
         )
         for hour, moment in enumerate(times):
             if ceil_hour(moment) > horizon:

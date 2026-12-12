@@ -18,6 +18,7 @@ HOUR = timedelta(hours=1)
 GRID_DEGREES = 0.05
 CACHE_TTL_SECONDS = 60 * 60
 CACHE_KEY_PREFIX = "open-meteo:v1"
+FETCH_AHEAD = timedelta(hours=96)
 
 
 def floor_hour(moment: datetime) -> datetime:
@@ -64,7 +65,8 @@ def forecast_at_etas(
     points: Sequence[tuple[Coordinate, datetime]],
     now: datetime | None = None,
 ) -> list[WeatherConditions | None]:
-    horizon = forecast_horizon(now or datetime.now(UTC))
+    now = now or datetime.now(UTC)
+    horizon = forecast_horizon(now)
     in_range = [(grid_cell(location), eta) for location, eta in points if ceil_hour(eta) <= horizon]
     if not in_range:
         return [None] * len(points)
@@ -72,7 +74,7 @@ def forecast_at_etas(
     start = floor_hour(min(eta for _, eta in in_range))
     end = ceil_hour(max(eta for _, eta in in_range))
     cells = list(dict.fromkeys(cell for cell, _ in in_range))
-    hourly_by_cell = hourly_for_cells(client, cells, start, end)
+    hourly_by_cell = hourly_for_cells(client, cells, start, end, now)
     return [
         conditions_at(hourly_by_cell[grid_cell(location)], eta)
         if ceil_hour(eta) <= horizon
@@ -94,8 +96,17 @@ def _covers(hourly: HourlyForecast, start: datetime, end: datetime) -> bool:
     return True
 
 
+def fetch_window(start: datetime, end: datetime, now: datetime) -> tuple[datetime, datetime]:
+    current_hour = floor_hour(now)
+    return min(start, current_hour), max(end, current_hour + FETCH_AHEAD)
+
+
 def hourly_for_cells(
-    client: OpenMeteoClient, cells: list[Coordinate], start: datetime, end: datetime
+    client: OpenMeteoClient,
+    cells: list[Coordinate],
+    start: datetime,
+    end: datetime,
+    now: datetime,
 ) -> dict[Coordinate, HourlyForecast]:
     cached = _read_cache([_cache_key(cell) for cell in cells])
     result: dict[Coordinate, HourlyForecast] = {}
@@ -108,7 +119,7 @@ def hourly_for_cells(
             missing.append(cell)
 
     if missing:
-        fetched = client.get_hourly_forecasts(missing, start, end)
+        fetched = client.get_hourly_forecasts(missing, *fetch_window(start, end, now))
         result.update(zip(missing, fetched, strict=True))
         _write_cache(
             {_cache_key(cell): hourly for cell, hourly in zip(missing, fetched, strict=True)}

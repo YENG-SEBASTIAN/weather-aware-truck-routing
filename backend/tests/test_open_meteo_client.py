@@ -7,7 +7,11 @@ import requests
 
 from apps.common.exceptions import ExternalServiceError
 from apps.routing.types import Coordinate
-from apps.weather.open_meteo import MAX_COORDINATES_PER_REQUEST, OpenMeteoClient
+from apps.weather.open_meteo import (
+    MAX_COORDINATES_PER_REQUEST,
+    RATE_LIMIT_RETRY_DELAYS_SECONDS,
+    OpenMeteoClient,
+)
 from tests.weather_helpers import open_meteo_location
 
 START = datetime(2026, 12, 9, 14, tzinfo=UTC)
@@ -39,9 +43,16 @@ class FakeSession:
         return response
 
 
-def make_client(*responses: FakeResponse | Exception) -> tuple[OpenMeteoClient, FakeSession]:
+def make_client(
+    *responses: FakeResponse | Exception, sleeps: list[float] | None = None
+) -> tuple[OpenMeteoClient, FakeSession]:
     session = FakeSession(*responses)
-    client = OpenMeteoClient("https://weather.test/v1/", 4.0, session=session)  # type: ignore[arg-type]
+    client = OpenMeteoClient(
+        "https://weather.test/v1/",
+        4.0,
+        session=session,  # type: ignore[arg-type]
+        sleep=(sleeps if sleeps is not None else []).append,
+    )
     return client, session
 
 
@@ -185,10 +196,6 @@ class TestFailures:
                 ),
                 "returned an error",
             ),
-            (
-                FakeResponse(429, {"error": True, "reason": "Minutely API request limit exceeded"}),
-                "rate limit",
-            ),
             (FakeResponse(502, None), "unreadable"),
             (requests.Timeout(), "did not respond in time"),
             (requests.ConnectionError(), "Could not reach"),
@@ -200,3 +207,68 @@ class TestFailures:
         with pytest.raises(ExternalServiceError, match=message) as exc_info:
             fetch(client)
         assert exc_info.value.status_code == 502
+
+
+def rate_limited(reason: str | None) -> FakeResponse:
+    return FakeResponse(429, {"error": True, "reason": reason} if reason else None)
+
+
+MINUTELY = "Minutely API request limit exceeded. Please try again in one minute."
+
+
+class TestRateLimit:
+    def test_minutely_limit_is_retried_after_a_pause(self) -> None:
+        sleeps: list[float] = []
+        client, session = make_client(
+            rate_limited(MINUTELY), FakeResponse(200, open_meteo_location(HOURS)), sleeps=sleeps
+        )
+
+        [forecast] = fetch(client)
+
+        assert len(forecast) == 3
+        assert len(session.calls) == 2
+        assert sleeps == [RATE_LIMIT_RETRY_DELAYS_SECONDS[0]]
+
+    def test_gives_up_after_the_last_retry(self) -> None:
+        attempts = len(RATE_LIMIT_RETRY_DELAYS_SECONDS) + 1
+        sleeps: list[float] = []
+        client, session = make_client(*[rate_limited(MINUTELY)] * attempts, sleeps=sleeps)
+
+        with pytest.raises(ExternalServiceError, match="Try again in a minute") as exc_info:
+            fetch(client)
+        assert exc_info.value.status_code == 502
+        assert len(session.calls) == attempts
+        assert sleeps == list(RATE_LIMIT_RETRY_DELAYS_SECONDS)
+
+    def test_missing_reason_is_treated_as_minutely(self) -> None:
+        client, session = make_client(
+            rate_limited(None), FakeResponse(200, open_meteo_location(HOURS))
+        )
+
+        fetch(client)
+
+        assert len(session.calls) == 2
+
+    @pytest.mark.parametrize(
+        "reason",
+        [
+            "Hourly API request limit exceeded. Please try again in the next hour.",
+            "Daily API request limit exceeded. Please try again tomorrow.",
+        ],
+    )
+    def test_hourly_and_daily_limits_fail_without_retrying(self, reason: str) -> None:
+        sleeps: list[float] = []
+        client, session = make_client(rate_limited(reason), sleeps=sleeps)
+
+        with pytest.raises(ExternalServiceError, match="Try again later"):
+            fetch(client)
+        assert len(session.calls) == 1
+        assert sleeps == []
+
+    def test_reason_is_logged(self, caplog: pytest.LogCaptureFixture) -> None:
+        client, _ = make_client(rate_limited("Daily API request limit exceeded."))
+
+        with pytest.raises(ExternalServiceError):
+            fetch(client)
+
+        assert "Daily API request limit exceeded." in caplog.text
